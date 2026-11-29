@@ -7,8 +7,8 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
  * does at runtime. Postgres cannot drop an enum value, so `down` leaves it in place (unused
  * values are harmless).
  */
-export class AddAdventCalendarEssenceKind1783300100000 implements MigrationInterface {
-	name = "AddAdventCalendarEssenceKind1783300100000";
+export class AddAdventCalendarEssenceKind1783800100000 implements MigrationInterface {
+	name = "AddAdventCalendarEssenceKind1783800100000";
 
 	async up(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(

@@ -1,8 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { QueryRunner } from "typeorm";
 
-import { CreateAdventCalendar1783300000000 } from "../../../src/migrations/1783300000000-create-advent-calendar";
-import { AddAdventCalendarEssenceKind1783300100000 } from "../../../src/migrations/1783300100000-add-advent-calendar-essence-kind";
+import { CreateAdventCalendar1783800000000 } from "../../../src/migrations/1783800000000-create-advent-calendar";
+import { AddAdventCalendarEssenceKind1783800100000 } from "../../../src/migrations/1783800100000-add-advent-calendar-essence-kind";
 
 const compact = (sql: string) => sql.replace(/\s+/g, " ");
 
@@ -13,7 +13,7 @@ async function statements(run: (runner: QueryRunner) => Promise<void>): Promise<
 }
 
 describe("CreateAdventCalendar", () => {
-	const migration = new CreateAdventCalendar1783300000000();
+	const migration = new CreateAdventCalendar1783800000000();
 
 	it("creates the catalog, the door progress, the reservations and the applied-duel gate", async () => {
 		const sql = await statements((runner) => migration.up(runner));
@@ -56,7 +56,7 @@ describe("CreateAdventCalendar", () => {
 });
 
 describe("AddAdventCalendarEssenceKind", () => {
-	const migration = new AddAdventCalendarEssenceKind1783300100000();
+	const migration = new AddAdventCalendarEssenceKind1783800100000();
 
 	it("adds the ledger kind in its own migration and never fails when it is already there", async () => {
 		expect(await statements((runner) => migration.up(runner))).toEqual([

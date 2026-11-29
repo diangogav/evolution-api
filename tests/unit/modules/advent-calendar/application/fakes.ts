@@ -124,6 +124,9 @@ export class World {
 			this.redis.delete(id);
 			return "revoked";
 		},
+		announce: async (id) => {
+			this.events.push(`announce:${id}`);
+		},
 	};
 
 	readonly ledgerRepository: EssenceLedgerRepository = {

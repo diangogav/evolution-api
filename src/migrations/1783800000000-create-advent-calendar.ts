@@ -11,8 +11,8 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
  * record once. Foreign keys to users(id) are raw SQL so this DataSource never maps users.
  * Only new tables are created; nothing existing is altered.
  */
-export class CreateAdventCalendar1783300000000 implements MigrationInterface {
-	name = "CreateAdventCalendar1783300000000";
+export class CreateAdventCalendar1783800000000 implements MigrationInterface {
+	name = "CreateAdventCalendar1783800000000";
 
 	async up(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(
