@@ -98,7 +98,7 @@ describe("SeedStandardCosmetics", () => {
 			expect(playmats.map((entry) => entry.assetRef).sort()).toEqual([
 				"playmats/arcane/",
 				"playmats/desert-temple/",
-				"playmats/frog-pond/",
+				"playmats/frog-pond-v2/",
 				"playmats/frozen-sanctuary-v2/",
 				"playmats/halloween-graveyard/",
 				"playmats/kagura-castle/",
