@@ -99,7 +99,7 @@ describe("SeedStandardCosmetics", () => {
 				"playmats/arcane/",
 				"playmats/desert-temple/",
 				"playmats/frog-pond/",
-				"playmats/frozen-sanctuary/",
+				"playmats/frozen-sanctuary-v2/",
 				"playmats/halloween-graveyard/",
 				"playmats/kagura-castle/",
 				"playmats/mossy-ruins/",
