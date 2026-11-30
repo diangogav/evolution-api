@@ -79,7 +79,7 @@ export const STANDARD_COSMETICS: StandardCosmeticSeed[] = [
 	{
 		type: CosmeticType.PLAYMAT,
 		tier: CosmeticTier.STANDARD,
-		assetRef: "playmats/frog-pond/",
+		assetRef: "playmats/frog-pond-v2/",
 		displayName: "Estanque de la Rana",
 	},
 	// Terrain without zones: the field comes from the separately equipped lane.
