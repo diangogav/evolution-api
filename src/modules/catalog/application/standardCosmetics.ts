@@ -104,7 +104,7 @@ export const STANDARD_COSMETICS: StandardCosmeticSeed[] = [
 	{
 		type: CosmeticType.PLAYMAT,
 		tier: CosmeticTier.STANDARD,
-		assetRef: "playmats/frozen-sanctuary/",
+		assetRef: "playmats/frozen-sanctuary-v2/",
 		displayName: "Santuario helado",
 	},
 	{
