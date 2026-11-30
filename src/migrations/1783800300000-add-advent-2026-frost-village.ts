@@ -2,8 +2,14 @@ import type { MigrationInterface, QueryRunner } from "typeorm";
 
 // The Frost Village playmat is published from the Art Studio (active, not for sale), so
 // its id only exists where it was published. Every statement finds it by asset_ref and
-// changes nothing when it is missing, as in a local database.
-export const FROST_VILLAGE_ASSET_REF = "playmats/frost-village/";
+// changes nothing when it is missing, as in a local database. It lives under
+// "frost-village-cenital": the first "frost-village" upload was a landscape that the
+// card zones covered, and a new path also skips the CDN's immutable cache of it.
+export const FROST_VILLAGE_ASSET_REF = "playmats/frost-village-cenital/";
+
+// That first upload: removed from the catalog while nothing uses it. Its file in the
+// bucket is deleted by hand, since the API never deletes cosmetic files.
+export const RETIRED_ASSET_REF = "playmats/frost-village/";
 
 const CALENDAR_ID = "advent-2026";
 const PRIZE_DAY = 24;
@@ -59,14 +65,24 @@ SET "doors" = (
 FROM "cosmetics" c
 WHERE cal."id" = $1 AND c."asset_ref" = $3`;
 
+const DELETE_RETIRED = `DELETE FROM "cosmetics" c
+WHERE c."asset_ref" = $1
+	AND NOT EXISTS (SELECT 1 FROM "user_loadouts" ul WHERE ul."cosmetic_id" = c."id")
+	AND NOT EXISTS (SELECT 1 FROM "bot_loadouts" bl WHERE bl."cosmetic_id" = c."id")
+	AND NOT EXISTS (
+		SELECT 1 FROM "entitlements" e WHERE e."grant_type" = 'COSMETIC' AND e."grant_value" = c."id"::text
+	)`;
+
 export class AddAdvent2026FrostVillage1783800300000 implements MigrationInterface {
 	name = "AddAdvent2026FrostVillage1783800300000";
 
 	async up(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(UPSERT_LOOKS, [FROST_VILLAGE_BOTS, FROST_VILLAGE_ASSET_REF]);
 		await queryRunner.query(ADD_PRIZE, [CALENDAR_ID, PRIZE_DAY, FROST_VILLAGE_ASSET_REF]);
+		await queryRunner.query(DELETE_RETIRED, [RETIRED_ASSET_REF]);
 	}
 
+	// The retired row is not restored: it was never in use and its file is gone.
 	async down(queryRunner: QueryRunner): Promise<void> {
 		await queryRunner.query(REMOVE_PRIZE, [CALENDAR_ID, PRIZE_DAY, FROST_VILLAGE_ASSET_REF]);
 		await queryRunner.query(DELETE_LOOKS, [FROST_VILLAGE_BOTS, FROST_VILLAGE_ASSET_REF]);
