@@ -11,6 +11,7 @@ type UserAchievementParams = {
 	earnedPoints: number;
 	code?: string | null;
 	art?: BadgeArt | null;
+	season?: number | null;
 };
 
 export type RankType = "banlist" | "group" | "global";
