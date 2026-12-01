@@ -79,6 +79,49 @@ describe("UserStatsPostgresRepository — ratings", () => {
 		querySpy.mockRestore();
 	});
 
+	it("answers a closed season with the ratings it ended on, replayed from rating_history", async () => {
+		stubMainQuery(rawStatsRow);
+		const querySpy = spyOn(dataSource, "query").mockResolvedValue([
+			{ banListName: "Edison", rating: 1040, gamesPlayed: 22, peak: 1090, rankType: "banlist" },
+		]);
+
+		querySpy.mockClear();
+
+		// Season 7 is being played, so season 5 is closed.
+		const result = await new UserStatsPostgresRepository(() => 7).find("user-1", "Global", 5);
+
+		const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];
+		expect(sql).toContain("FROM rating_history history");
+		expect(sql).toContain("history.season <= $2 AND history.user_id = $1");
+		expect(sql).not.toContain("FROM player_ratings\n");
+		expect(params).toEqual(["user-1", 5]);
+		expect(result?.toJson().ratings).toEqual([
+			{
+				banListName: "Edison",
+				rating: 1040,
+				gamesPlayed: 22,
+				peak: 1090,
+				provisional: false,
+				rankType: "banlist",
+			},
+		]);
+	});
+
+	it("answers the season being played, or a later one, with the live ratings", async () => {
+		stubMainQuery(rawStatsRow);
+		const querySpy = spyOn(dataSource, "query").mockResolvedValue([]);
+		querySpy.mockClear();
+
+		await new UserStatsPostgresRepository(() => 7).find("user-1", "Global", 7);
+		await new UserStatsPostgresRepository(() => 7).find("user-1", "Global", 8);
+
+		expect(querySpy).toHaveBeenCalledTimes(2);
+		for (const [sql, params] of querySpy.mock.calls as [string, unknown[]][]) {
+			expect(sql).not.toContain("rating_history");
+			expect(params).toEqual(["user-1"]);
+		}
+	});
+
 	it("returns an empty ratings array when the user has no player_ratings rows this season", async () => {
 		const queryBuilderSpy = stubMainQuery(rawStatsRow);
 		const querySpy = spyOn(dataSource, "query").mockResolvedValue([]);
@@ -299,6 +342,25 @@ describe("UserStatsPostgresRepository — leaderboard", () => {
 		expect(chain.addOrderBy).toHaveBeenCalledWith("winRate", "DESC");
 
 		queryBuilderSpy.mockRestore();
+	});
+
+	it("joins the live ratings for the season being played and the season close for a closed one", async () => {
+		const live = stubLeaderboardQuery([]);
+		await new UserStatsPostgresRepository(() => 5).leaderboard(params);
+		const liveJoin = (live.chain.leftJoin as MockedCalls).mock.calls[0];
+		expect(liveJoin[0]).toBe("player_ratings");
+		expect(liveJoin[2]).not.toContain("season");
+		live.queryBuilderSpy.mockRestore();
+
+		const closed = stubLeaderboardQuery([]);
+		await new UserStatsPostgresRepository(() => 7).leaderboard(params);
+		const [source, alias] = (closed.chain.leftJoin as MockedCalls).mock.calls[0] as string[];
+		expect(source.startsWith("(")).toBe(true);
+		expect(source).toContain("FROM rating_history history");
+		expect(source).toContain("history.season <= :season");
+		expect(source).toContain("WHERE name = :banListName");
+		expect(alias).toBe("player_ratings");
+		closed.queryBuilderSpy.mockRestore();
 	});
 
 	it("keeps the points ordering when sorting by points", async () => {

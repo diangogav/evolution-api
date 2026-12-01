@@ -191,6 +191,7 @@ export class TierResolver {
 
 		const ratings = await this.repository.findMasterRatings({
 			rankId: rank.id,
+			season,
 			userIds: seated,
 		});
 		const ratingByUser = new Map(ratings.map((rating) => [rating.userId, rating]));

@@ -1,6 +1,8 @@
+import { config } from "../../../config";
 import { dataSource } from "../../../evolution-types/src/data-source";
 import { PlayerStatsEntity } from "../../../evolution-types/src/entities/PlayerStatsEntity";
 import { UserProfileEntity } from "../../../evolution-types/src/entities/UserProfileEntity";
+import { seasonCloseRatingsSql } from "../../../shared/database/seasonCloseRatings";
 import { RankMemberPattern } from "../../../shared/ranks/RankMemberPatterns";
 import { PeriodUserStats } from "../domain/PeriodUserStats";
 import { RatingMembers } from "../domain/RatingMembers";
@@ -9,7 +11,27 @@ import { LeaderboardSortBy, UserStatsRepository } from "../domain/UserStatsRepos
 
 const PROVISIONAL_GAMES_THRESHOLD = 10;
 
+const RATING_COLUMNS = `ranks.id AS "rankId", ranks.name AS "banListName", player_ratings.rating,
+			        player_ratings.games_played AS "gamesPlayed", player_ratings.peak,
+			        ranks.type AS "rankType"`;
+
+// The player's continuous Elo: one row per ladder.
+const FIND_CURRENT_RATINGS_QUERY = `SELECT ${RATING_COLUMNS}
+			 FROM player_ratings
+			 INNER JOIN ranks ON ranks.id = player_ratings.rank_id
+			 WHERE player_ratings.user_id = $1
+			 ORDER BY ranks.name ASC`;
+
+// The Elo the player closed a past season with, replayed from the history.
+const FIND_SEASON_CLOSE_RATINGS_QUERY = `SELECT ${RATING_COLUMNS}
+			 FROM (${seasonCloseRatingsSql({ season: "$2", scope: "history.user_id = $1" })}) player_ratings
+			 INNER JOIN ranks ON ranks.id = player_ratings.rank_id
+			 ORDER BY ranks.name ASC`;
+
 export class UserStatsPostgresRepository implements UserStatsRepository {
+	/** The season being played; any season before it is closed. */
+	constructor(private readonly currentSeason: () => number = () => config.season) {}
+
 	async find(
 		userId: string,
 		banListName: string,
@@ -72,7 +94,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			return null;
 		}
 
-		const ratings = await this.findRatings(userId);
+		const ratings = await this.findRatings(userId, season);
 
 		return UserStats.from({
 			...response,
@@ -84,10 +106,10 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 
 	/**
 	 * The player's Elo in every ladder they have a rating in. Elo is continuous
-	 * across seasons, so the same ratings answer whatever season was asked for;
-	 * points, wins and losses are what a season scopes.
+	 * across seasons: the season being played (or a later one) answers with the
+	 * live rating, and a closed season with the rating it ended on.
 	 */
-	private async findRatings(userId: string): Promise<RatingSummary[]> {
+	private async findRatings(userId: string, season: number): Promise<RatingSummary[]> {
 		const rows: {
 			rankId: string;
 			banListName: string;
@@ -95,16 +117,10 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			gamesPlayed: number;
 			peak: number;
 			rankType: RankType;
-		}[] = await dataSource.query(
-			`SELECT ranks.id AS "rankId", ranks.name AS "banListName", player_ratings.rating,
-			        player_ratings.games_played AS "gamesPlayed", player_ratings.peak,
-			        ranks.type AS "rankType"
-			 FROM player_ratings
-			 INNER JOIN ranks ON ranks.id = player_ratings.rank_id
-			 WHERE player_ratings.user_id = $1
-			 ORDER BY ranks.name ASC`,
-			[userId],
-		);
+		}[] =
+			season < this.currentSeason()
+				? await dataSource.query(FIND_SEASON_CLOSE_RATINGS_QUERY, [userId, season])
+				: await dataSource.query(FIND_CURRENT_RATINGS_QUERY, [userId]);
 
 		const ratings = rows.map((row) => ({
 			rankId: row.rankId,
@@ -195,7 +211,14 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			.innerJoin("ranks", "ranks", "ranks.id = player_stats.rank_id")
 			.innerJoin(UserProfileEntity, "users", "player_stats.userId = users.id")
 			.leftJoin(
-				"player_ratings",
+				// A closed season ranks by the Elo it ended on; the one being played
+				// by the live rating. Both expose the same columns.
+				season < this.currentSeason()
+					? `(${seasonCloseRatingsSql({
+							season: ":season",
+							scope: "history.rank_id IN (SELECT id FROM ranks WHERE name = :banListName)",
+						})})`
+					: "player_ratings",
 				"player_ratings",
 				"player_ratings.user_id = player_stats.user_id AND player_ratings.rank_id = player_stats.rank_id",
 			)
