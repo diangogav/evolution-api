@@ -52,9 +52,11 @@ const FIND_MASTER_CANDIDATES_QUERY = `SELECT ps.user_id AS "userId",
 	ORDER BY ps.points DESC, win_rate DESC NULLS LAST, ps.user_id ASC
 	LIMIT $4 OFFSET $5`;
 
+// Elo is continuous across seasons: one row per player and rank, whatever the
+// season the Master seats are computed for.
 const FIND_MASTER_RATINGS_QUERY = `SELECT pr.user_id AS "userId", pr.rating, pr.peak
 	FROM player_ratings pr
-	WHERE pr.rank_id = $1 AND pr.season = $2 AND pr.user_id = ANY($3)`;
+	WHERE pr.rank_id = $1 AND pr.user_id = ANY($2)`;
 
 export class TiersPostgresRepository implements TiersRepository {
 	async findEligibleRanks(rankNames: string[]): Promise<TierRank[]> {
@@ -87,13 +89,9 @@ export class TiersPostgresRepository implements TiersRepository {
 		return rows.map((row) => row.userId);
 	}
 
-	async findMasterRatings({
-		rankId,
-		season,
-		userIds,
-	}: MasterRatingsQuery): Promise<MasterRating[]> {
+	async findMasterRatings({ rankId, userIds }: MasterRatingsQuery): Promise<MasterRating[]> {
 		if (userIds.length === 0) return [];
 
-		return dataSource.query(FIND_MASTER_RATINGS_QUERY, [rankId, season, userIds]);
+		return dataSource.query(FIND_MASTER_RATINGS_QUERY, [rankId, userIds]);
 	}
 }

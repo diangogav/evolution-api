@@ -132,9 +132,9 @@ describe("TiersPostgresRepository", () => {
 	});
 
 	describe("findMasterRatings", () => {
-		const query = { rankId: "rank-tcg", season: 7, userIds: ["u1", "u2"] };
+		const query = { rankId: "rank-tcg", userIds: ["u1", "u2"] };
 
-		it("reads rating and peak of the given users in the rank and season, binding the ids as one array parameter", async () => {
+		it("reads rating and peak of the given users in the rank, with no season, binding the ids as one array parameter", async () => {
 			const rows = [
 				{ userId: "u1", rating: 1180, peak: 1210 },
 				{ userId: "u2", rating: 1150, peak: 1150 },
@@ -147,8 +147,9 @@ describe("TiersPostgresRepository", () => {
 			const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];
 			expect(sql).toContain("FROM player_ratings pr");
 			expect(sql).toContain('pr.user_id AS "userId", pr.rating, pr.peak');
-			expect(sql).toContain("pr.rank_id = $1 AND pr.season = $2 AND pr.user_id = ANY($3)");
-			expect(params).toEqual(["rank-tcg", 7, ["u1", "u2"]]);
+			expect(sql).toContain("pr.rank_id = $1 AND pr.user_id = ANY($2)");
+			expect(sql).not.toContain("season");
+			expect(params).toEqual(["rank-tcg", ["u1", "u2"]]);
 		});
 
 		it("returns nothing for no users without touching the database", async () => {
@@ -185,7 +186,6 @@ describe("TiersPostgresRepository", () => {
 			});
 			await repository.findMasterRatings({
 				rankId: sentinels.rankId,
-				season: sentinels.season,
 				userIds: [sentinels.userId],
 			});
 

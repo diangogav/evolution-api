@@ -40,7 +40,7 @@ describe("UserStatsPostgresRepository — ratings", () => {
 		achievements: [],
 	};
 
-	it("joins player_ratings for the current season and derives provisional from games_played", async () => {
+	it("reads the player's continuous ratings, whatever the season asked for, and derives provisional from games_played", async () => {
 		const queryBuilderSpy = stubMainQuery(rawStatsRow);
 		const querySpy = spyOn(dataSource, "query").mockResolvedValue([
 			{ banListName: "Global", rating: 1050, gamesPlayed: 12, peak: 1080, rankType: "global" },
@@ -53,7 +53,8 @@ describe("UserStatsPostgresRepository — ratings", () => {
 		const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];
 		expect(sql).toContain("player_ratings");
 		expect(sql).toContain("INNER JOIN ranks ON ranks.id = player_ratings.rank_id");
-		expect(params).toEqual(["user-1", 5]);
+		expect(sql).not.toContain("season");
+		expect(params).toEqual(["user-1"]);
 
 		expect(result?.toJson().ratings).toEqual([
 			{

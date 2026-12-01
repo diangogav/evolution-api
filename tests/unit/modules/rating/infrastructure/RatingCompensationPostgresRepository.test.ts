@@ -73,7 +73,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 				{ matchId: "match-1", kind: "reinstatement", delta: 15 },
 				// A different match's reinstatement in the same season must not count.
 				{ matchId: "match-other", kind: "reinstatement", delta: 10 },
-			]) // history for reprojection, scoped by user/rank/season across matches
+			]) // history for reprojection, scoped by user/rank across matches and seasons
 			.mockResolvedValueOnce([{ id: "history-row-2" }]); // reversal insert
 
 		await repository.insertReversal(appliedRow(), -15);
@@ -97,7 +97,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		expect(executedSql.some((sql) => sql.includes("player_ratings"))).toBe(false);
 	});
 
-	it("acquires an advisory lock scoped to user/rank/season before reading rating_history, so the projection read-recompute-write is race-free even when player_ratings has no row yet", async () => {
+	it("acquires the Elo advisory lock for the user and rank, the key the game server takes, before reading rating_history, so the projection read-recompute-write is race-free even when player_ratings has no row yet", async () => {
 		manager.query
 			.mockResolvedValueOnce(undefined) // advisory lock
 			.mockResolvedValueOnce([{ kind: "applied", delta: 15 }]) // history for reprojection
@@ -111,8 +111,29 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		expect(lockSql).toContain("pg_advisory_xact_lock");
 		expect(lockSql).not.toContain("'|'");
 		expect(lockSql).toContain("length($2)::text");
-		expect(lockParams).toEqual(["user-1", "rank-global", 5]);
+		expect(lockParams).toEqual(["user-1", "rank-global", "elo"]);
 		expect(historySql).toContain("FROM rating_history");
+	});
+
+	it("replays the player's whole history in the rank, across seasons, so an annulment never restarts a continuous rating", async () => {
+		manager.query
+			.mockResolvedValueOnce(undefined) // advisory lock
+			.mockResolvedValueOnce([
+				{ matchId: "old-season-match", kind: "applied", delta: 200 },
+				{ matchId: "match-1", kind: "applied", delta: 15 },
+			]) // history: an earlier season's match plus the one being annulled
+			.mockResolvedValueOnce([{ id: "reversal-row-1" }]);
+
+		await repository.insertReversal(appliedRow(), -15);
+
+		const [historySql, historyParams] = manager.query.mock.calls[1] as [string, unknown[]];
+		expect(historySql).not.toContain("season");
+		expect(historyParams).toEqual(["user-1", "rank-global"]);
+
+		const [upsertSql, upsertParams] = manager.query.mock.calls[3] as [string, unknown[]];
+		expect(upsertSql).toContain("ON CONFLICT (user_id, rank_id)");
+		expect(upsertSql).not.toContain("season");
+		expect(upsertParams?.[2]).toBe(1200); // 1000 + 200 + 15 - 15
 	});
 
 	it("scopes the reversal ON CONFLICT key by rank_id, so a match annulled across two ladders reverses both", async () => {
@@ -154,7 +175,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		const projectionCall = manager.query.mock.calls[3] as [string, unknown[]];
 		const [sql, params] = projectionCall;
 		expect(sql).toContain("player_ratings");
-		expect(params).toEqual(["user-1", "rank-global", 5, 1000, 0, 1080]);
+		expect(params).toEqual(["user-1", "rank-global", 1000, 0, 1080]);
 	});
 
 	it("rolls games_played back to applied-minus-reversed rows, floored at zero", async () => {
@@ -169,7 +190,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		await repository.insertReversal(appliedRow(), -10);
 
 		const [, params] = manager.query.mock.calls[3] as [string, unknown[]];
-		expect(params?.[4]).toBe(1); // 2 applied - 1 reversal
+		expect(params?.[3]).toBe(1); // 2 applied - 1 reversal
 	});
 
 	it("stores the requested delta untouched when the floor does not truncate it", async () => {
@@ -184,7 +205,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		const [, projectionParams] = manager.query.mock.calls[3] as [string, unknown[]];
 
 		expect(insertParams?.[5]).toBe(-15);
-		expect(projectionParams?.[3]).toBe(1000);
+		expect(projectionParams?.[2]).toBe(1000);
 	});
 
 	it("records the rating the reversal starts from, so the row reconciles with what it produces", async () => {
@@ -226,7 +247,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		const [, projectionParams] = manager.query.mock.calls[3] as [string, unknown[]];
 
 		expect(insertParams?.[5]).toBe(10);
-		expect(projectionParams?.[3]).toBe(110);
+		expect(projectionParams?.[2]).toBe(110);
 	});
 
 	it("stores only the delta the floor admits when the reversal would push the rating below it", async () => {
@@ -246,7 +267,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 		const [, projectionParams] = manager.query.mock.calls[3] as [string, unknown[]];
 
 		expect(insertParams?.[5]).toBe(-5);
-		expect(projectionParams?.[3]).toBe(100);
+		expect(projectionParams?.[2]).toBe(100);
 	});
 
 	it("writes a reversal the plain-sum reprojection reproduces, so the row and the stored rating agree", async () => {
@@ -269,7 +290,7 @@ describe("RatingCompensationPostgresRepository — insertReversal", () => {
 			1000,
 		);
 
-		expect(projectionParams?.[3]).toBe(replayed);
+		expect(projectionParams?.[2]).toBe(replayed);
 	});
 });
 
@@ -340,7 +361,7 @@ describe("RatingCompensationPostgresRepository — insertReinstatement", () => {
 		const [, projectionParams] = manager.query.mock.calls[3] as [string, unknown[]];
 
 		expect(insertParams?.[5]).toBe(-15);
-		expect(projectionParams?.[3]).toBe(110);
+		expect(projectionParams?.[2]).toBe(110);
 	});
 
 	it("floors the reinstatement's negation against the live rating, same as a reversal", async () => {
@@ -362,7 +383,7 @@ describe("RatingCompensationPostgresRepository — insertReinstatement", () => {
 		const [, projectionParams] = manager.query.mock.calls[3] as [string, unknown[]];
 
 		expect(insertParams?.[5]).toBe(10);
-		expect(projectionParams?.[3]).toBe(110);
+		expect(projectionParams?.[2]).toBe(110);
 	});
 
 	it("does not touch player_ratings when the reinstatement insert is a no-op (already reinstated)", async () => {

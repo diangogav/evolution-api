@@ -13,7 +13,8 @@ export type MasterCandidatesQuery = {
 	offset: number;
 };
 
-export type MasterRatingsQuery = { rankId: string; season: number; userIds: string[] };
+/** Elo is continuous across seasons, so a Master's rating is asked for without one. */
+export type MasterRatingsQuery = { rankId: string; userIds: string[] };
 
 /** The Elo a Master player exposes, from player_ratings. */
 export type MasterRating = { userId: string; rating: number; peak: number };

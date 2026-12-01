@@ -96,7 +96,7 @@ One Master row from the TCG ladder. Master is the only tier that carries `rating
 | `effectivePoints` | integer | The points the ladder rules count for this player (see section 3). Can be negative for Bronze players and can be higher than the leaderboard `points`. |
 | `gamesPlayed` | integer | Non-annulled games in this ladder and season. |
 | `progress` | object or `null` | Progress toward the next tier. `null` for Diamond and Master, which have no bar. |
-| `rating`, `peak` | integer, only present when `id` is `"master"` | The Master player's Elo and season peak. Absent for every other tier. |
+| `rating`, `peak` | integer, only present when `id` is `"master"` | The Master player's Elo and the highest Elo they ever reached in the ladder. Absent for every other tier. |
 
 `tier` itself is `null` on a rating entry when the ladder has no tiers (`Global`, or a ladder the API does not recognize).
 
@@ -176,3 +176,4 @@ Suggested copy for the requirement line under a bar: "Platinum: 25 points and wi
 - **Ladder names** are the `banListName` values the leaderboard already accepts: dated ban lists such as `2026.09 TCG`, `2026.07 OCG`, `2010.03 Edison`, and format ladders such as `TCG`, `OCG`, `Edison`, `GOAT`, `MD`, `Rush`, `Traditional`, `Worlds`. `GET /ban-lists/grouped` lists the current ones with their format. `rankType` on each rating entry says whether it is a `banlist`, a `group` or `global`.
 - **Compatibility.** The `tier` field is additive; no existing field or ordering changed. New fields may be added inside `tier` in future versions; unknown fields should be ignored. The catalog endpoint carries a runtime response schema, so its shape is validated on every response.
 - **Season.** The season number is the same one the leaderboard uses. Tiers reset with it because they are computed from that season's games only.
+- **Elo does not reset.** A player's Elo is continuous across seasons. In `ratings[]`, `rating`, `peak`, `gamesPlayed` and `provisional` describe the player's whole history in the ladder and are the same whatever `season` is asked for; points, wins, losses and `tier` are the season's. A new season starts every ladder's tiers over, never the Elo.

@@ -72,7 +72,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			return null;
 		}
 
-		const ratings = await this.findRatings(userId, season);
+		const ratings = await this.findRatings(userId);
 
 		return UserStats.from({
 			...response,
@@ -82,7 +82,12 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 		});
 	}
 
-	private async findRatings(userId: string, season: number): Promise<RatingSummary[]> {
+	/**
+	 * The player's Elo in every ladder they have a rating in. Elo is continuous
+	 * across seasons, so the same ratings answer whatever season was asked for;
+	 * points, wins and losses are what a season scopes.
+	 */
+	private async findRatings(userId: string): Promise<RatingSummary[]> {
 		const rows: {
 			rankId: string;
 			banListName: string;
@@ -96,9 +101,9 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			        ranks.type AS "rankType"
 			 FROM player_ratings
 			 INNER JOIN ranks ON ranks.id = player_ratings.rank_id
-			 WHERE player_ratings.user_id = $1 AND player_ratings.season = $2
+			 WHERE player_ratings.user_id = $1
 			 ORDER BY ranks.name ASC`,
-			[userId, season],
+			[userId],
 		);
 
 		const ratings = rows.map((row) => ({
@@ -192,7 +197,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			.leftJoin(
 				"player_ratings",
 				"player_ratings",
-				"player_ratings.user_id = player_stats.user_id AND player_ratings.rank_id = player_stats.rank_id AND player_ratings.season = player_stats.season",
+				"player_ratings.user_id = player_stats.user_id AND player_ratings.rank_id = player_stats.rank_id",
 			)
 			.leftJoin("user_achievements", "ua", "ua.user_id = users.id")
 			.leftJoin("achievements", "a", "a.id = ua.achievement_id")

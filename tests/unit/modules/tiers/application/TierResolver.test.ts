@@ -237,7 +237,6 @@ describe("TierResolver.forPlayer", () => {
 		expect(repository.findMasterCandidates).toHaveBeenCalledWith(firstBatch);
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 	});
@@ -288,7 +287,6 @@ describe("TierResolver.forPlayer", () => {
 		});
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 	});
@@ -398,7 +396,6 @@ describe("TierResolver.forLeaderboardPage", () => {
 		expect(repository.findMasterRatings).toHaveBeenCalledTimes(1);
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 	});
@@ -440,7 +437,6 @@ describe("TierResolver.forLeaderboardPage", () => {
 		expect(tiers.get("u6")).not.toHaveProperty("rating");
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 	});
@@ -464,7 +460,6 @@ describe("TierResolver.forLeaderboardPage", () => {
 		expect(batches).toEqual([[firstBatch], [{ ...firstBatch, offset: 50 }]]);
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 		expect(tiers.get("u1")).toMatchObject({ id: "diamond", gamesPlayed: 20 });
@@ -575,7 +570,6 @@ describe("TierResolver.forLeaderboardPage", () => {
 		expect(repository.findMasterCandidates).toHaveBeenCalledTimes(3);
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 		expect(tiers.get("u1")).toEqual(masterView(40, elo("u1")));
@@ -603,7 +597,6 @@ describe("TierResolver.forLeaderboardPage", () => {
 		expect(replayed.filter((userId) => userId === "c1")).toHaveLength(1);
 		expect(repository.findMasterRatings).toHaveBeenCalledWith({
 			rankId: TCG.id,
-			season: 7,
 			userIds: seated,
 		});
 		expect(tiers.get("d5")).toEqual(masterView(40, elo("d5")));
