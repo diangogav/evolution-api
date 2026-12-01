@@ -67,7 +67,7 @@ describe("SeedStandardCosmetics", () => {
 
 	it("ships the three painted 2D stages as STANDARD playmats", () => {
 		const stages = STANDARD_COSMETICS.filter((c) =>
-			["playmats/kagura-castle/", "playmats/mystic-forest/", "playmats/frog-pond/"].includes(
+			["playmats/kagura-castle/", "playmats/mystic-forest/", "playmats/frog-pond-v2/"].includes(
 				c.assetRef,
 			),
 		);
