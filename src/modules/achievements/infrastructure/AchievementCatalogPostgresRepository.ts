@@ -10,9 +10,10 @@ export class AchievementCatalogPostgresRepository implements AchievementCatalogR
 			name: string;
 			description: string;
 			earned_points: number;
+			art: string | null;
 			updated_at: Date;
 		}> = await dataSource.query(
-			`SELECT id, code, icon, name, description, earned_points, updated_at
+			`SELECT id, code, icon, name, description, earned_points, art, updated_at
 			 FROM achievements
 			 WHERE code IS NOT NULL AND deleted_at IS NULL
 			 ORDER BY id`,
@@ -25,6 +26,7 @@ export class AchievementCatalogPostgresRepository implements AchievementCatalogR
 			name: row.name,
 			description: row.description,
 			earnedPoints: Number(row.earned_points),
+			art: row.art,
 			updatedAt: new Date(row.updated_at),
 		}));
 	}

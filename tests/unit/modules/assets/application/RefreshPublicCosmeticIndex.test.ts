@@ -19,7 +19,12 @@ function cosmetic(assetRef: string, active: boolean): Cosmetic {
 	});
 }
 
-function setup({ catalog = [] as Cosmetic[], failFind = false, failWrite = false } = {}) {
+function setup({
+	catalog = [] as Cosmetic[],
+	artRefs = [] as string[],
+	failFind = false,
+	failWrite = false,
+} = {}) {
 	const written: string[][] = [];
 	const errors: (string | Error)[] = [];
 	const activeRefs = new ActiveCosmeticRefs();
@@ -49,7 +54,10 @@ function setup({ catalog = [] as Cosmetic[], failFind = false, failWrite = false
 		waits.push(ms);
 		return hold ?? Promise.resolve();
 	};
-	const refresh = new RefreshPublicCosmeticIndex(cosmetics, activeRefs, store, logger, { wait });
+	const refresh = new RefreshPublicCosmeticIndex(cosmetics, activeRefs, store, logger, {
+		wait,
+		publicArt: { findArtRefs: async () => artRefs },
+	});
 	const holdWaits = () => {
 		let release: () => void = () => undefined;
 		hold = new Promise<void>((resolve) => {
@@ -79,6 +87,18 @@ describe("RefreshPublicCosmeticIndex", () => {
 		expect(activeRefs.has("avatars/a/")).toBe(true);
 		expect(activeRefs.has("sleeves/hidden/")).toBe(false);
 		expect(written).toEqual([["avatars/a/", "sleeves/b/"]]);
+	});
+
+	it("publishes the other public art folders next to the active cosmetics", async () => {
+		const { refresh, activeRefs, written } = setup({
+			catalog: [cosmetic("sleeves/b/", true)],
+			artRefs: ["achievements/first_win-v2/", "achievements/first_win-v2/"],
+		});
+
+		await refresh.run();
+
+		expect(written).toEqual([["achievements/first_win-v2/", "sleeves/b/"]]);
+		expect(activeRefs.has("achievements/first_win-v2/")).toBe(true);
 	});
 
 	it("swaps the set on reload, dropping refs no longer active", async () => {

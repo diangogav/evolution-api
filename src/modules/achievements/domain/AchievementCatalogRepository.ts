@@ -5,6 +5,8 @@ export type CatalogRow = {
 	name: string;
 	description: string;
 	earnedPoints: number;
+	/** Folder of the badge artwork in the assets bucket, when the achievement has one. */
+	art?: string | null;
 	updatedAt: Date;
 };
 
