@@ -122,6 +122,54 @@ describe("UserStatsPostgresRepository — ratings", () => {
 		}
 	});
 
+	it("builds the profile of a player who has not played the season from their account, achievements and ratings", async () => {
+		const querySpy = spyOn(dataSource, "query");
+		querySpy.mockClear();
+		querySpy
+			.mockResolvedValueOnce([
+				{
+					user_id: "user-1",
+					username: "duelist",
+					points: 0,
+					wins: 0,
+					losses: 0,
+					win_rate: null,
+					position: "0",
+					achievements: [],
+				},
+			])
+			.mockResolvedValueOnce([
+				{ banListName: "Edison", rating: 1040, gamesPlayed: 22, peak: 1090, rankType: "banlist" },
+			]);
+
+		const result = await new UserStatsPostgresRepository(() => 8).findUnplayed("user-1", 8);
+
+		const [profileSql, profileParams] = querySpy.mock.calls[0] as [string, unknown[]];
+		expect(profileSql).toContain("FROM users");
+		expect(profileSql).toContain("users.deleted_at IS NULL");
+		expect(profileParams).toEqual(["user-1"]);
+		expect(result?.toJson()).toMatchObject({
+			userId: "user-1",
+			username: "duelist",
+			points: 0,
+			wins: 0,
+			losses: 0,
+			winRate: null,
+			position: "0",
+			achievements: [],
+			ratings: [{ banListName: "Edison", rating: 1040, gamesPlayed: 22, peak: 1090 }],
+		});
+	});
+
+	it("has no unplayed profile for a user that does not exist, and reads no ratings", async () => {
+		const querySpy = spyOn(dataSource, "query");
+		querySpy.mockClear();
+		querySpy.mockResolvedValueOnce([]);
+
+		expect(await new UserStatsPostgresRepository(() => 8).findUnplayed("ghost", 8)).toBeNull();
+		expect(querySpy).toHaveBeenCalledTimes(1);
+	});
+
 	it("returns an empty ratings array when the user has no player_ratings rows this season", async () => {
 		const queryBuilderSpy = stubMainQuery(rawStatsRow);
 		const querySpy = spyOn(dataSource, "query").mockResolvedValue([]);

@@ -28,6 +28,31 @@ const FIND_SEASON_CLOSE_RATINGS_QUERY = `SELECT ${RATING_COLUMNS}
 			 INNER JOIN ranks ON ranks.id = player_ratings.rank_id
 			 ORDER BY ranks.name ASC`;
 
+// A player with no stats row in the season: zeros in the shape the played
+// profile has on the wire (position is a bigint there, so a string here), with
+// every achievement the player holds.
+const FIND_UNPLAYED_PROFILE_QUERY = `SELECT users.id AS user_id, users.username,
+			        0 AS points, 0 AS wins, 0 AS losses, NULL::float8 AS win_rate, '0' AS position,
+			        COALESCE(
+			          jsonb_agg(
+			            jsonb_build_object(
+			              'id', a.id,
+			              'name', a.name,
+			              'description', a.description,
+			              'icon', a.icon,
+			              'earnedPoints', a.earned_points,
+			              'code', a.code,
+			              'unlockedAt', ua.unlocked_at,
+			              'labels', ua.labels
+			            )
+			          ) FILTER (WHERE a.id IS NOT NULL), '[]'::jsonb
+			        ) AS achievements
+			 FROM users
+			 LEFT JOIN user_achievements ua ON ua.user_id = users.id
+			 LEFT JOIN achievements a ON a.id = ua.achievement_id
+			 WHERE users.id = $1 AND users.deleted_at IS NULL
+			 GROUP BY users.id, users.username`;
+
 export class UserStatsPostgresRepository implements UserStatsRepository {
 	/** The season being played; any season before it is closed. */
 	constructor(private readonly currentSeason: () => number = () => config.season) {}
@@ -100,6 +125,23 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 			...response,
 			userId: response.user_id,
 			winRate: response.win_rate,
+			ratings,
+		});
+	}
+
+	async findUnplayed(userId: string, season: number): Promise<UserStats | null> {
+		const [profile] = await dataSource.query(FIND_UNPLAYED_PROFILE_QUERY, [userId]);
+
+		if (!profile) {
+			return null;
+		}
+
+		const ratings = await this.findRatings(userId, season);
+
+		return UserStats.from({
+			...profile,
+			userId: profile.user_id,
+			winRate: profile.win_rate,
 			ratings,
 		});
 	}

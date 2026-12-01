@@ -111,6 +111,7 @@ const leaderboardRow = (userId: string, rating: number | null) =>
 
 const statsRepository: UserStatsRepository = {
 	find: async () => profile,
+	findUnplayed: async () => null,
 	leaderboard: async () => [leaderboardRow("user-1", 1210), leaderboardRow("user-2", null)],
 	getBestPlayerOfLastCompletedWeek: async () => [
 		PeriodUserStats.from({

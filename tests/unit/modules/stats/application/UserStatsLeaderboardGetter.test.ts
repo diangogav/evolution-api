@@ -42,6 +42,7 @@ describe("LeaderboardGetter", () => {
 	beforeEach(() => {
 		repository = {
 			find: async () => null,
+			findUnplayed: async () => null,
 			leaderboard: async () => [],
 			getBestPlayerOfLastCompletedWeek: async () => [],
 		};
