@@ -51,6 +51,13 @@ export const UserAchievementSchema = t.Object({
 	code: t.Nullable(
 		t.String({ description: "Stable key of a gameplay achievement; null for tournament trophies" }),
 	),
+	art: t.Nullable(
+		t.Object({
+			src: t.String({ description: "Badge at 128 px" }),
+			src2x: t.String({ description: "Badge at 256 px, for dense screens" }),
+		}),
+		{ description: "Badge artwork; null when the achievement only has its icon glyph" },
+	),
 });
 
 export const RatingSummarySchema = t.Object({

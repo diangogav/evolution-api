@@ -21,6 +21,13 @@ export const AchievementCatalogSchema = t.Object({
 			name: t.String(),
 			description: t.String(),
 			earnedPoints: t.Number(),
+			art: t.Nullable(
+				t.Object({
+					src: t.String({ description: "Badge at 128 px" }),
+					src2x: t.String({ description: "Badge at 256 px, for dense screens" }),
+				}),
+				{ description: "Badge artwork; null when the achievement only has its icon glyph" },
+			),
 			requirement: t.Nullable(AchievementRequirementSchema, {
 				description: "Null when the code is not one this API can measure",
 			}),
@@ -56,6 +63,13 @@ export const UserAchievementRecordSchema = t.Object({
 			unlockedAt: t.String({ description: "ISO 8601 timestamp" }),
 			season: t.Number(),
 			earnedPoints: t.Number(),
+			art: t.Nullable(
+				t.Object({
+					src: t.String({ description: "Badge at 128 px" }),
+					src2x: t.String({ description: "Badge at 256 px, for dense screens" }),
+				}),
+				{ description: "Badge artwork; null when the achievement only has its icon glyph" },
+			),
 		}),
 	),
 	progress: t.Object({

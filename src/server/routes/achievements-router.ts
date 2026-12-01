@@ -1,6 +1,8 @@
 import { Elysia, t } from "elysia";
 
+import { config } from "../../config";
 import { GetAchievementCatalog } from "../../modules/achievements/application/GetAchievementCatalog";
+import { createBadgeArtResolver } from "../../modules/achievements/domain/badgeArt";
 import { AchievementCatalogPostgresRepository } from "../../modules/achievements/infrastructure/AchievementCatalogPostgresRepository";
 import { UserAchievementRecordPostgresRepository } from "../../modules/achievements/infrastructure/UserAchievementRecordPostgresRepository";
 import { GetUserAchievementRecord } from "../../modules/achievements/application/GetUserAchievementRecord";
@@ -54,6 +56,7 @@ export const createAchievementsRouter = ({ getCatalog }: Dependencies) =>
 								name: "First Blood",
 								description: "Win your first ranked match",
 								earnedPoints: 0,
+								art: null,
 								requirement: { metric: "rankedWins", target: 1 },
 							},
 						],
@@ -64,8 +67,10 @@ export const createAchievementsRouter = ({ getCatalog }: Dependencies) =>
 		},
 	);
 
+const badgeArt = createBadgeArtResolver(config.cosmeticsPublicBaseUrl);
+
 export const achievementsRouter = createAchievementsRouter({
-	getCatalog: new GetAchievementCatalog(new AchievementCatalogPostgresRepository()),
+	getCatalog: new GetAchievementCatalog(new AchievementCatalogPostgresRepository(), badgeArt),
 });
 
 export const createUserAchievementsRouter = ({
@@ -99,6 +104,7 @@ export const createUserAchievementsRouter = ({
 								unlockedAt: "2026-09-01T10:00:00.000Z",
 								season: 7,
 								earnedPoints: 0,
+								art: null,
 							},
 						],
 						progress: {
@@ -123,5 +129,9 @@ export const createUserAchievementsRouter = ({
 	);
 
 export const userAchievementsRouter = createUserAchievementsRouter({
-	getRecord: new GetUserAchievementRecord(new UserAchievementRecordPostgresRepository()),
+	getRecord: new GetUserAchievementRecord(
+		new UserAchievementRecordPostgresRepository(),
+		undefined,
+		badgeArt,
+	),
 });

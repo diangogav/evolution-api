@@ -1,3 +1,4 @@
+import type { BadgeArt } from "../../achievements";
 import { UserAchievement } from "../user-achievement/domain/UserAchievement";
 
 type UserAchievementParams = {
@@ -9,6 +10,7 @@ type UserAchievementParams = {
 	description: string;
 	earnedPoints: number;
 	code?: string | null;
+	art?: BadgeArt | null;
 };
 
 export type RankType = "banlist" | "group" | "global";

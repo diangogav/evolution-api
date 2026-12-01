@@ -9,8 +9,14 @@ import type { PublicCosmeticIndexStore } from "../domain/PublicCosmeticIndexStor
  */
 const CDN_INDEX_PROPAGATION_MS = 65_000;
 
+/** Asset folders that are public without being a cosmetic, such as achievement badges. */
+export interface PublicArtRefs {
+	findArtRefs(): Promise<string[]>;
+}
+
 /**
- * Reloads the active cosmetic refs and republishes the public index. The index is
+ * Reloads the active cosmetic refs, plus the other public art folders, and republishes
+ * the public index. The index is
  * written first; the API keeps signing a newly active ref until the CDN can have
  * read that index, so no player gets a public URL the CDN still answers with 404.
  * A ref no longer active stops being public at once. Best effort: a failure is
@@ -26,7 +32,10 @@ export class RefreshPublicCosmeticIndex implements CatalogChangeNotifier {
 		private readonly activeRefs: ActiveCosmeticRefs,
 		private readonly index: PublicCosmeticIndexStore,
 		private readonly logger: Logger,
-		private readonly options: { readonly wait?: (ms: number) => Promise<void> } = {},
+		private readonly options: {
+			readonly wait?: (ms: number) => Promise<void>;
+			readonly publicArt?: PublicArtRefs;
+		} = {},
 	) {}
 
 	run(): Promise<void> {
@@ -46,10 +55,11 @@ export class RefreshPublicCosmeticIndex implements CatalogChangeNotifier {
 
 	private async refresh(): Promise<void> {
 		try {
-			const refs = (await this.cosmetics.findAll())
+			const cosmeticRefs = (await this.cosmetics.findAll())
 				.filter((cosmetic) => cosmetic.active)
-				.map((cosmetic) => cosmetic.assetRef)
-				.sort();
+				.map((cosmetic) => cosmetic.assetRef);
+			const artRefs = (await this.options.publicArt?.findArtRefs()) ?? [];
+			const refs = [...new Set([...cosmeticRefs, ...artRefs])].sort();
 			await this.index.write(refs);
 			const next = new Set(refs);
 			this.activeRefs.replace(this.activeRefs.list().filter((ref) => next.has(ref)));

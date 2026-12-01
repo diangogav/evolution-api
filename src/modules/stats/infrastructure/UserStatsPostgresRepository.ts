@@ -2,6 +2,7 @@ import { config } from "../../../config";
 import { dataSource } from "../../../evolution-types/src/data-source";
 import { PlayerStatsEntity } from "../../../evolution-types/src/entities/PlayerStatsEntity";
 import { UserProfileEntity } from "../../../evolution-types/src/entities/UserProfileEntity";
+import { BadgeArt, BadgeArtResolver, createBadgeArtResolver } from "../../achievements";
 import { seasonCloseRatingsSql } from "../../../shared/database/seasonCloseRatings";
 import { RankMemberPattern } from "../../../shared/ranks/RankMemberPatterns";
 import { PeriodUserStats } from "../domain/PeriodUserStats";
@@ -42,6 +43,7 @@ const FIND_UNPLAYED_PROFILE_QUERY = `SELECT users.id AS user_id, users.username,
 			              'icon', a.icon,
 			              'earnedPoints', a.earned_points,
 			              'code', a.code,
+			              'art', a.art,
 			              'unlockedAt', ua.unlocked_at,
 			              'labels', ua.labels
 			            )
@@ -55,7 +57,22 @@ const FIND_UNPLAYED_PROFILE_QUERY = `SELECT users.id AS user_id, users.username,
 
 export class UserStatsPostgresRepository implements UserStatsRepository {
 	/** The season being played; any season before it is closed. */
-	constructor(private readonly currentSeason: () => number = () => config.season) {}
+	constructor(
+		private readonly currentSeason: () => number = () => config.season,
+		private readonly badgeArt: BadgeArtResolver = createBadgeArtResolver(
+			config.cosmeticsPublicBaseUrl,
+		),
+	) {}
+
+	/** Rows carry the art folder of each achievement; the profile gets its URLs. */
+	private withBadgeArt<T extends { art?: unknown }>(
+		achievements: T[] | undefined,
+	): Array<Omit<T, "art"> & { art: BadgeArt | null }> {
+		return (achievements ?? []).map((achievement) => ({
+			...achievement,
+			art: this.badgeArt(typeof achievement.art === "string" ? achievement.art : null),
+		}));
+	}
 
 	async find(
 		userId: string,
@@ -95,6 +112,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 														'icon', a.icon,
 														'earnedPoints', a.earned_points,
 														'code', a.code,
+														'art', a.art,
 														'unlockedAt', ua.unlocked_at,
 														'labels', ua.labels
 												)
@@ -123,6 +141,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 
 		return UserStats.from({
 			...response,
+			achievements: this.withBadgeArt(response.achievements),
 			userId: response.user_id,
 			winRate: response.win_rate,
 			ratings,
@@ -140,6 +159,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 
 		return UserStats.from({
 			...profile,
+			achievements: this.withBadgeArt(profile.achievements),
 			userId: profile.user_id,
 			winRate: profile.win_rate,
 			ratings,

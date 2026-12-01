@@ -57,8 +57,25 @@ describe("GetUserAchievementRecord", () => {
 		const record = await run({ findAwards: async () => [award, { ...award, awardId: "other" }] });
 
 		expect(record.achievements).toHaveLength(2);
-		expect(record.achievements[0]).toEqual({ ...award, unlockedAt: "2026-09-01T10:00:00.000Z" });
+		expect(record.achievements[0]).toEqual({
+			...award,
+			unlockedAt: "2026-09-01T10:00:00.000Z",
+			art: null,
+		});
 		expect(record.achievements[1].awardId).toBe("other");
+	});
+
+	it("resolves the art folder of an award into its badge URLs", async () => {
+		const record = await new GetUserAchievementRecord(
+			repository({ findAwards: async () => [{ ...award, art: "achievements/first_win-v2/" }] }),
+			() => NOW,
+			(ref) => (ref ? { src: `${ref}128.webp`, src2x: `${ref}256.webp` } : null),
+		).run("user-1");
+
+		expect(record.achievements[0].art).toEqual({
+			src: "achievements/first_win-v2/128.webp",
+			src2x: "achievements/first_win-v2/256.webp",
+		});
 	});
 
 	it("takes the totals and computes the streak from the latest outcomes", async () => {

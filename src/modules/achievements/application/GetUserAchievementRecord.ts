@@ -1,4 +1,5 @@
 import { NotFoundError } from "../../../shared/errors/NotFoundError";
+import { BadgeArt, BadgeArtResolver } from "../domain/badgeArt";
 import { currentStreak } from "../domain/currentStreak";
 import { Ladder, ladderWins } from "../domain/ladderWins";
 import { UserAchievementRecordRepository } from "../domain/UserAchievementRecordRepository";
@@ -18,6 +19,7 @@ export type UserAchievementRecord = {
 		unlockedAt: string;
 		season: number;
 		earnedPoints: number;
+		art: BadgeArt | null;
 	}>;
 	progress: {
 		rankedWins: number;
@@ -31,6 +33,7 @@ export class GetUserAchievementRecord {
 	constructor(
 		private readonly repository: UserAchievementRecordRepository,
 		private readonly now: () => Date = () => new Date(),
+		private readonly badgeArt: BadgeArtResolver = () => null,
 	) {}
 
 	async run(userId: string): Promise<UserAchievementRecord> {
@@ -53,6 +56,7 @@ export class GetUserAchievementRecord {
 			achievements: awards.map((award) => ({
 				...award,
 				unlockedAt: award.unlockedAt.toISOString(),
+				art: this.badgeArt(award.art ?? null),
 			})),
 			progress: {
 				rankedWins: totals.rankedWins,

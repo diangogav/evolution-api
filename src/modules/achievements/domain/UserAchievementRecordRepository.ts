@@ -11,6 +11,8 @@ export type UserAward = {
 	unlockedAt: Date;
 	season: number;
 	earnedPoints: number;
+	/** Folder of the badge artwork in the assets bucket, when the achievement has one. */
+	art?: string | null;
 };
 
 export interface UserAchievementRecordRepository {

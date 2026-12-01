@@ -32,6 +32,7 @@ describe("GetAchievementCatalog", () => {
 				name: "First Blood",
 				description: "d",
 				earnedPoints: 0,
+				art: null,
 				requirement: { metric: "rankedWins", target: 1 },
 			},
 			{
@@ -41,9 +42,24 @@ describe("GetAchievementCatalog", () => {
 				name: "TCG",
 				description: "d",
 				earnedPoints: 0,
+				art: null,
 				requirement: { metric: "ladderFirstWin", target: 1, ladder: "TCG" },
 			},
 		]);
+	});
+
+	it("resolves the art folder of an item into its badge URLs", async () => {
+		const catalog = await new GetAchievementCatalog(
+			repositoryWith([
+				{ ...base, id: 1001, code: "first_win", name: "First", art: "achievements/first_win-v2/" },
+			]),
+			(ref) => (ref ? { src: `${ref}128.webp`, src2x: `${ref}256.webp` } : null),
+		).run();
+
+		expect(catalog.items[0].art).toEqual({
+			src: "achievements/first_win-v2/128.webp",
+			src2x: "achievements/first_win-v2/256.webp",
+		});
 	});
 
 	it("keeps an unknown code with a null requirement instead of failing", async () => {

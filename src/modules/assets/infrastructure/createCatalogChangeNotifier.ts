@@ -3,6 +3,7 @@ import type { CatalogChangeNotifier, CosmeticRepository } from "../../catalog";
 import type { Logger } from "../../../shared/logger/domain/Logger";
 import { RefreshPublicCosmeticIndex } from "../application/RefreshPublicCosmeticIndex";
 import { activeCosmeticRefs } from "./activeCosmeticRefs";
+import { AchievementBadgeRefs } from "./AchievementBadgeRefs";
 import { createR2Client } from "./createR2Client";
 import { R2PublicCosmeticIndexStore } from "./R2PublicCosmeticIndexStore";
 
@@ -30,6 +31,7 @@ export function createCatalogChangeNotifier(
 		activeCosmeticRefs,
 		new R2PublicCosmeticIndexStore(createR2Client()),
 		logger,
+		{ publicArt: new AchievementBadgeRefs() },
 	);
 	return shared;
 }

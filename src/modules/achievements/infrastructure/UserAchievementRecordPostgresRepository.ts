@@ -33,9 +33,10 @@ export class UserAchievementRecordPostgresRepository implements UserAchievementR
 			unlocked_at: Date;
 			season: number;
 			earned_points: number;
+			art: string | null;
 		}> = await dataSource.query(
 			`SELECT ua.id AS award_id, a.id, a.code, a.icon, a.name, a.description,
-			        ua.labels, ua.unlocked_at, ua.season, a.earned_points
+			        ua.labels, ua.unlocked_at, ua.season, a.earned_points, a.art
 			 FROM user_achievements ua
 			 JOIN achievements a ON a.id = ua.achievement_id
 			 WHERE ua.user_id = $1
@@ -54,6 +55,7 @@ export class UserAchievementRecordPostgresRepository implements UserAchievementR
 			unlockedAt: new Date(row.unlocked_at),
 			season: Number(row.season),
 			earnedPoints: Number(row.earned_points),
+			art: row.art,
 		}));
 	}
 
