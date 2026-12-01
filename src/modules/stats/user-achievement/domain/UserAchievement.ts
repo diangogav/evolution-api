@@ -1,3 +1,5 @@
+import type { BadgeArt } from "../../../achievements";
+
 export class UserAchievement {
 	public readonly id: number;
 	public readonly icon: string;
@@ -7,6 +9,8 @@ export class UserAchievement {
 	public readonly description: string;
 	public readonly earnedPoints: number;
 	public readonly code: string | null;
+	/** Badge artwork URLs; null when the achievement only has its icon glyph. */
+	public readonly art: BadgeArt | null;
 
 	private constructor({
 		id,
@@ -17,6 +21,7 @@ export class UserAchievement {
 		description,
 		earnedPoints,
 		code = null,
+		art = null,
 	}: {
 		id: number;
 		icon: string;
@@ -26,6 +31,7 @@ export class UserAchievement {
 		description: string;
 		earnedPoints: number;
 		code?: string | null;
+		art?: BadgeArt | null;
 	}) {
 		this.id = id;
 		this.icon = icon;
@@ -35,6 +41,7 @@ export class UserAchievement {
 		this.description = description;
 		this.earnedPoints = earnedPoints;
 		this.code = code;
+		this.art = art;
 	}
 
 	static create({
@@ -46,6 +53,7 @@ export class UserAchievement {
 		description,
 		earnedPoints,
 		code = null,
+		art = null,
 	}: {
 		id: number;
 		icon: string;
@@ -55,6 +63,7 @@ export class UserAchievement {
 		description: string;
 		earnedPoints: number;
 		code?: string | null;
+		art?: BadgeArt | null;
 	}): UserAchievement {
 		return new UserAchievement({
 			id,
@@ -65,6 +74,7 @@ export class UserAchievement {
 			description,
 			earnedPoints,
 			code,
+			art,
 		});
 	}
 
@@ -77,6 +87,7 @@ export class UserAchievement {
 		description,
 		earnedPoints,
 		code = null,
+		art = null,
 	}: {
 		id: number;
 		icon: string;
@@ -86,6 +97,7 @@ export class UserAchievement {
 		description: string;
 		earnedPoints: number;
 		code?: string | null;
+		art?: BadgeArt | null;
 	}): UserAchievement {
 		return new UserAchievement({
 			id,
@@ -96,6 +108,7 @@ export class UserAchievement {
 			description,
 			earnedPoints,
 			code,
+			art,
 		});
 	}
 
@@ -108,6 +121,7 @@ export class UserAchievement {
 		description: string;
 		earnedPoints: number;
 		code: string | null;
+		art: BadgeArt | null;
 	} {
 		return {
 			id: this.id,
@@ -118,6 +132,7 @@ export class UserAchievement {
 			description: this.description,
 			earnedPoints: this.earnedPoints,
 			code: this.code,
+			art: this.art,
 		};
 	}
 }

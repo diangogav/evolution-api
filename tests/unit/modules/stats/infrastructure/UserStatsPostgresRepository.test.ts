@@ -40,6 +40,33 @@ describe("UserStatsPostgresRepository — ratings", () => {
 		achievements: [],
 	};
 
+	it("turns the art folder of each achievement into its badge URLs", async () => {
+		stubMainQuery({
+			...rawStatsRow,
+			achievements: [
+				{
+					id: 1001,
+					code: "first_win",
+					art: "achievements/first_win-v2/",
+					unlockedAt: "2026-09-01",
+				},
+				{ id: 7, code: null, art: null, unlockedAt: "2026-09-02" },
+			],
+		});
+		const querySpy = spyOn(dataSource, "query").mockResolvedValue([]);
+
+		const result = await new UserStatsPostgresRepository(
+			() => 8,
+			(ref) => (ref ? { src: `${ref}128.webp`, src2x: `${ref}256.webp` } : null),
+		).find("user-1", "Global", 5);
+
+		expect(result?.toJson().achievements.map((achievement) => achievement.art)).toEqual([
+			{ src: "achievements/first_win-v2/128.webp", src2x: "achievements/first_win-v2/256.webp" },
+			null,
+		]);
+		querySpy.mockRestore();
+	});
+
 	it("reads the player's continuous ratings, whatever the season asked for, and derives provisional from games_played", async () => {
 		const queryBuilderSpy = stubMainQuery(rawStatsRow);
 		const querySpy = spyOn(dataSource, "query").mockResolvedValue([
