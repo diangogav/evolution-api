@@ -11,6 +11,8 @@ export class UserAchievement {
 	public readonly code: string | null;
 	/** Badge artwork URLs; null when the achievement only has its icon glyph. */
 	public readonly art: BadgeArt | null;
+	/** Season the award was given in; null when the query does not read it. */
+	public readonly season: number | null;
 
 	private constructor({
 		id,
@@ -22,6 +24,7 @@ export class UserAchievement {
 		earnedPoints,
 		code = null,
 		art = null,
+		season = null,
 	}: {
 		id: number;
 		icon: string;
@@ -32,6 +35,7 @@ export class UserAchievement {
 		earnedPoints: number;
 		code?: string | null;
 		art?: BadgeArt | null;
+		season?: number | null;
 	}) {
 		this.id = id;
 		this.icon = icon;
@@ -42,6 +46,7 @@ export class UserAchievement {
 		this.earnedPoints = earnedPoints;
 		this.code = code;
 		this.art = art;
+		this.season = season;
 	}
 
 	static create({
@@ -54,6 +59,7 @@ export class UserAchievement {
 		earnedPoints,
 		code = null,
 		art = null,
+		season = null,
 	}: {
 		id: number;
 		icon: string;
@@ -64,6 +70,7 @@ export class UserAchievement {
 		earnedPoints: number;
 		code?: string | null;
 		art?: BadgeArt | null;
+		season?: number | null;
 	}): UserAchievement {
 		return new UserAchievement({
 			id,
@@ -75,6 +82,7 @@ export class UserAchievement {
 			earnedPoints,
 			code,
 			art,
+			season,
 		});
 	}
 
@@ -88,6 +96,7 @@ export class UserAchievement {
 		earnedPoints,
 		code = null,
 		art = null,
+		season = null,
 	}: {
 		id: number;
 		icon: string;
@@ -98,6 +107,7 @@ export class UserAchievement {
 		earnedPoints: number;
 		code?: string | null;
 		art?: BadgeArt | null;
+		season?: number | null;
 	}): UserAchievement {
 		return new UserAchievement({
 			id,
@@ -109,6 +119,7 @@ export class UserAchievement {
 			earnedPoints,
 			code,
 			art,
+			season,
 		});
 	}
 
@@ -122,6 +133,7 @@ export class UserAchievement {
 		earnedPoints: number;
 		code: string | null;
 		art: BadgeArt | null;
+		season: number | null;
 	} {
 		return {
 			id: this.id,
@@ -133,6 +145,7 @@ export class UserAchievement {
 			earnedPoints: this.earnedPoints,
 			code: this.code,
 			art: this.art,
+			season: this.season,
 		};
 	}
 }

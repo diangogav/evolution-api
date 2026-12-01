@@ -44,6 +44,7 @@ const FIND_UNPLAYED_PROFILE_QUERY = `SELECT users.id AS user_id, users.username,
 			              'earnedPoints', a.earned_points,
 			              'code', a.code,
 			              'art', a.art,
+			              'season', ua.season,
 			              'unlockedAt', ua.unlocked_at,
 			              'labels', ua.labels
 			            )
@@ -113,6 +114,7 @@ export class UserStatsPostgresRepository implements UserStatsRepository {
 														'earnedPoints', a.earned_points,
 														'code', a.code,
 														'art', a.art,
+														'season', ua.season,
 														'unlockedAt', ua.unlocked_at,
 														'labels', ua.labels
 												)

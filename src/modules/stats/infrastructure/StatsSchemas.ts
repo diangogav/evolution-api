@@ -58,6 +58,9 @@ export const UserAchievementSchema = t.Object({
 		}),
 		{ description: "Badge artwork; null when the achievement only has its icon glyph" },
 	),
+	season: t.Nullable(
+		t.Number({ description: "Season the award was given in; null in the leaderboard list" }),
+	),
 });
 
 export const RatingSummarySchema = t.Object({

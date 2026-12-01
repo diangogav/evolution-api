@@ -49,6 +49,7 @@ describe("UserStatsPostgresRepository — ratings", () => {
 					code: "first_win",
 					art: "achievements/first_win-v2/",
 					unlockedAt: "2026-09-01",
+					season: 7,
 				},
 				{ id: 7, code: null, art: null, unlockedAt: "2026-09-02" },
 			],
@@ -62,6 +63,10 @@ describe("UserStatsPostgresRepository — ratings", () => {
 
 		expect(result?.toJson().achievements.map((achievement) => achievement.art)).toEqual([
 			{ src: "achievements/first_win-v2/128.webp", src2x: "achievements/first_win-v2/256.webp" },
+			null,
+		]);
+		expect(result?.toJson().achievements.map((achievement) => achievement.season)).toEqual([
+			7,
 			null,
 		]);
 		querySpy.mockRestore();
