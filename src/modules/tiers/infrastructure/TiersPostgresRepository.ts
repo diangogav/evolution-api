@@ -1,3 +1,5 @@
+import { config } from "../../../config";
+import { seasonCloseRatingsSql } from "../../../shared/database/seasonCloseRatings";
 import { dataSource } from "../../../evolution-types/src/data-source";
 import { TierGame } from "../domain/TierGame";
 import {
@@ -52,11 +54,23 @@ const FIND_MASTER_CANDIDATES_QUERY = `SELECT ps.user_id AS "userId",
 	ORDER BY ps.points DESC, win_rate DESC NULLS LAST, ps.user_id ASC
 	LIMIT $4 OFFSET $5`;
 
+// Elo is continuous across seasons: one row per player and rank holds the live
+// rating, which seats the Masters of the season being played.
 const FIND_MASTER_RATINGS_QUERY = `SELECT pr.user_id AS "userId", pr.rating, pr.peak
 	FROM player_ratings pr
-	WHERE pr.rank_id = $1 AND pr.season = $2 AND pr.user_id = ANY($3)`;
+	WHERE pr.rank_id = $1 AND pr.user_id = ANY($2)`;
+
+// The Masters of a closed season show the Elo that season ended on.
+const FIND_MASTER_SEASON_CLOSE_RATINGS_QUERY = `SELECT pr.user_id AS "userId", pr.rating, pr.peak
+	FROM (${seasonCloseRatingsSql({
+		season: "$2",
+		scope: "history.rank_id = $1 AND history.user_id = ANY($3)",
+	})}) pr`;
 
 export class TiersPostgresRepository implements TiersRepository {
+	/** The season being played; any season before it is closed. */
+	constructor(private readonly currentSeason: () => number = () => config.season) {}
+
 	async findEligibleRanks(rankNames: string[]): Promise<TierRank[]> {
 		if (rankNames.length === 0) return [];
 
@@ -94,6 +108,10 @@ export class TiersPostgresRepository implements TiersRepository {
 	}: MasterRatingsQuery): Promise<MasterRating[]> {
 		if (userIds.length === 0) return [];
 
-		return dataSource.query(FIND_MASTER_RATINGS_QUERY, [rankId, season, userIds]);
+		if (season < this.currentSeason()) {
+			return dataSource.query(FIND_MASTER_SEASON_CLOSE_RATINGS_QUERY, [rankId, season, userIds]);
+		}
+
+		return dataSource.query(FIND_MASTER_RATINGS_QUERY, [rankId, userIds]);
 	}
 }

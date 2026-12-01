@@ -67,6 +67,7 @@ describe("UserStatsFinder", () => {
 	beforeEach(() => {
 		repository = {
 			find: async () => null,
+			findUnplayed: async () => null,
 			leaderboard: async () => [],
 			getBestPlayerOfLastCompletedWeek: async () => [],
 		};
@@ -99,6 +100,43 @@ describe("UserStatsFinder", () => {
 		expect(repository.find).toHaveBeenCalledTimes(1);
 		expect(repository.find).toHaveBeenCalledWith(userStats.userId, "Global", config.season);
 		expect(response).toEqual(userStats.toJson());
+	});
+
+	it("answers a player who has not played the season being played with an empty season and the Elo they hold", async () => {
+		const unplayed = UserStats.from({
+			userId: "user-1",
+			username: "player1",
+			points: 0,
+			wins: 0,
+			losses: 0,
+			winRate: null as unknown as string,
+			position: "0" as unknown as number,
+			ratings: [rating("TCG", "banlist")],
+		});
+		spyOn(repository, "find").mockResolvedValue(null);
+		spyOn(repository, "findUnplayed").mockResolvedValue(unplayed);
+		tierLookup.forPlayer = mock(async () => new Map<string, TierView>([["TCG", rookieTier]]));
+
+		const response = (await userStatsFinder.find({
+			userId: "user-1",
+			banListName: "TCG",
+			season: config.season,
+		})) as { points: number; position: string; ratings: (RatingSummary & { tier: TierView })[] };
+
+		expect(repository.findUnplayed).toHaveBeenCalledWith("user-1", config.season);
+		expect(response.points).toBe(0);
+		expect(response.position).toBe("0");
+		expect(response.ratings).toEqual([{ ...rating("TCG", "banlist"), tier: rookieTier }]);
+	});
+
+	it("keeps a closed season the player sat out not found, without building an empty profile", async () => {
+		spyOn(repository, "find").mockResolvedValue(null);
+		spyOn(repository, "findUnplayed");
+
+		await expect(
+			userStatsFinder.find({ userId: "user-1", season: config.season - 1 }),
+		).rejects.toThrow(NotFoundError);
+		expect(repository.findUnplayed).not.toHaveBeenCalled();
 	});
 
 	it("Should throw NotFoundError when stats are not found for the given user", async () => {

@@ -1,5 +1,8 @@
 import { dataSource } from "../../../evolution-types/src/data-source";
-import { LADDER_ADVISORY_LOCK_QUERY as ADVISORY_LOCK_QUERY } from "../../../shared/database/advisoryLockQuery";
+import {
+	LADDER_ADVISORY_LOCK_QUERY as ADVISORY_LOCK_QUERY,
+	RATING_LOCK_SCOPE,
+} from "../../../shared/database/advisoryLockQuery";
 import {
 	AppliedRatingHistoryRecord,
 	OpenReversalRecord,
@@ -7,8 +10,10 @@ import {
 } from "../domain/RatingCompensationRepository";
 import { effectiveDelta, projectRating } from "../domain/RatingProjection";
 
-// Serializes the read-recompute-write projection sequence per (user, rank,
-// season) for the lifetime of the transaction. pg_advisory_xact_lock works
+// Serializes the read-recompute-write projection sequence per (user, rank)
+// for the lifetime of the transaction, under the same key the game server
+// takes for its live rating write. The rating is continuous across seasons, so
+// the key carries RATING_LOCK_SCOPE and not a season. pg_advisory_xact_lock works
 // even when no player_ratings row exists yet, unlike SELECT ... FOR UPDATE,
 // which closes the concurrent-reversal lost-update window that a row lock
 // alone cannot cover.
@@ -58,7 +63,7 @@ const FIND_OPEN_REVERSALS_QUERY = `
 const HISTORY_FOR_PROJECTION_QUERY = `
 	SELECT match_id AS "matchId", kind, delta
 	FROM rating_history
-	WHERE user_id = $1 AND rank_id = $2 AND season = $3
+	WHERE user_id = $1 AND rank_id = $2
 	ORDER BY created_at ASC, id ASC
 `;
 
@@ -69,9 +74,9 @@ type HistoryRow = {
 };
 
 const UPSERT_RATING_QUERY = `
-	INSERT INTO player_ratings (user_id, rank_id, season, rating, games_played, peak)
-	VALUES ($1, $2, $3, $4, $5, $6)
-	ON CONFLICT (user_id, rank_id, season)
+	INSERT INTO player_ratings (user_id, rank_id, rating, games_played, peak)
+	VALUES ($1, $2, $3, $4, $5)
+	ON CONFLICT (user_id, rank_id)
 	DO UPDATE SET rating = EXCLUDED.rating, games_played = EXCLUDED.games_played, peak = EXCLUDED.peak, updated_at = now()
 `;
 
@@ -112,11 +117,11 @@ export class RatingCompensationPostgresRepository implements RatingCompensationR
 		requestedDelta: number,
 	): Promise<boolean> {
 		return dataSource.transaction(async (manager) => {
-			await manager.query(ADVISORY_LOCK_QUERY, [entry.userId, entry.rankId, entry.season]);
+			await manager.query(ADVISORY_LOCK_QUERY, [entry.userId, entry.rankId, RATING_LOCK_SCOPE]);
 
 			// Read inside the lock: the floor is applied against the rating the
 			// player holds now, which matches after the applied row was written.
-			const history = await this.readHistory(manager, entry.userId, entry.rankId, entry.season);
+			const history = await this.readHistory(manager, entry.userId, entry.rankId);
 			const liveRating = projectRating(history).rating;
 			const storedDelta = effectiveDelta(liveRating, requestedDelta);
 			// Opposite-kind cycle derivation: a reversal counts this match's own
@@ -154,9 +159,9 @@ export class RatingCompensationPostgresRepository implements RatingCompensationR
 
 	async insertReinstatement(entry: OpenReversalRecord, requestedDelta: number): Promise<boolean> {
 		return dataSource.transaction(async (manager) => {
-			await manager.query(ADVISORY_LOCK_QUERY, [entry.userId, entry.rankId, entry.season]);
+			await manager.query(ADVISORY_LOCK_QUERY, [entry.userId, entry.rankId, RATING_LOCK_SCOPE]);
 
-			const history = await this.readHistory(manager, entry.userId, entry.rankId, entry.season);
+			const history = await this.readHistory(manager, entry.userId, entry.rankId);
 			const liveRating = projectRating(history).rating;
 			const storedDelta = effectiveDelta(liveRating, requestedDelta);
 			// Opposite-kind cycle derivation: a reinstatement shares its cycle
@@ -201,13 +206,8 @@ export class RatingCompensationPostgresRepository implements RatingCompensationR
 		manager: QueryableManager,
 		userId: string,
 		rankId: string,
-		season: number,
 	): Promise<HistoryRow[]> {
-		return (await manager.query(HISTORY_FOR_PROJECTION_QUERY, [
-			userId,
-			rankId,
-			season,
-		])) as HistoryRow[];
+		return (await manager.query(HISTORY_FOR_PROJECTION_QUERY, [userId, rankId])) as HistoryRow[];
 	}
 
 	private async reprojectRating(
@@ -220,7 +220,6 @@ export class RatingCompensationPostgresRepository implements RatingCompensationR
 		await manager.query(UPSERT_RATING_QUERY, [
 			entry.userId,
 			entry.rankId,
-			entry.season,
 			projected.rating,
 			projected.gamesPlayed,
 			projected.peak,

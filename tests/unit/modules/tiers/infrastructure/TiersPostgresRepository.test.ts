@@ -10,7 +10,8 @@ describe("TiersPostgresRepository", () => {
 
 	beforeEach(() => {
 		querySpy = spyOn(dataSource, "query").mockResolvedValue([]);
-		repository = new TiersPostgresRepository();
+		// Season 7 is the one being played in these tests; 6 and earlier are closed.
+		repository = new TiersPostgresRepository(() => 7);
 	});
 
 	afterEach(() => {
@@ -134,7 +135,7 @@ describe("TiersPostgresRepository", () => {
 	describe("findMasterRatings", () => {
 		const query = { rankId: "rank-tcg", season: 7, userIds: ["u1", "u2"] };
 
-		it("reads rating and peak of the given users in the rank and season, binding the ids as one array parameter", async () => {
+		it("reads the live rating and peak for the season being played, with no season in the query, binding the ids as one array parameter", async () => {
 			const rows = [
 				{ userId: "u1", rating: 1180, peak: 1210 },
 				{ userId: "u2", rating: 1150, peak: 1150 },
@@ -147,8 +148,23 @@ describe("TiersPostgresRepository", () => {
 			const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];
 			expect(sql).toContain("FROM player_ratings pr");
 			expect(sql).toContain('pr.user_id AS "userId", pr.rating, pr.peak');
-			expect(sql).toContain("pr.rank_id = $1 AND pr.season = $2 AND pr.user_id = ANY($3)");
-			expect(params).toEqual(["rank-tcg", 7, ["u1", "u2"]]);
+			expect(sql).toContain("pr.rank_id = $1 AND pr.user_id = ANY($2)");
+			expect(sql).not.toContain("season");
+			expect(params).toEqual(["rank-tcg", ["u1", "u2"]]);
+		});
+
+		it("replays a closed season's rating and peak from rating_history up to that season", async () => {
+			const rows = [{ userId: "u1", rating: 1120, peak: 1190 }];
+			querySpy.mockResolvedValueOnce(rows);
+
+			expect(await repository.findMasterRatings({ ...query, season: 6 })).toEqual(rows);
+
+			const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];
+			expect(sql).toContain("FROM rating_history history");
+			expect(sql).toContain("history.season <= $2");
+			expect(sql).toContain("history.rank_id = $1 AND history.user_id = ANY($3)");
+			expect(sql).not.toContain("FROM player_ratings");
+			expect(params).toEqual(["rank-tcg", 6, ["u1", "u2"]]);
 		});
 
 		it("returns nothing for no users without touching the database", async () => {

@@ -13,6 +13,10 @@ export type MasterCandidatesQuery = {
 	offset: number;
 };
 
+/**
+ * Elo is continuous across seasons: the season picks between the live rating
+ * (the one being played) and the rating a closed season ended on.
+ */
 export type MasterRatingsQuery = { rankId: string; season: number; userIds: string[] };
 
 /** The Elo a Master player exposes, from player_ratings. */
