@@ -54,16 +54,18 @@ describe("CommunityDeckLegalityChecker", () => {
 		expect(await checker.check("tcg", deck(filler(39)))).toMatchObject({ legal: false });
 	});
 
-	it("reads each format's own list, JTP included", async () => {
+	it("reads each format's own list, Goat and JTP included", async () => {
 		const { checker, fetched } = setup({
 			edison: blacklist([], "2010.3 Edison"),
+			goat: blacklist([], "2005.4 GOAT"),
 			jtp: blacklist([], "JTP"),
 		});
 
 		await checker.check("edison", deck());
+		await checker.check("goat", deck());
 		await checker.check("jtp", deck());
 
-		expect(fetched).toEqual(["edison", "jtp"]);
+		expect(fetched).toEqual(["edison", "goat", "jtp"]);
 	});
 
 	it("caches lists for the TTL and keeps the last good list when a refresh fails", async () => {

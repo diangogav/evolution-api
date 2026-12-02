@@ -1,8 +1,8 @@
 import { estimatedSwissEnd, swissRoundCount } from "./swissRounds";
 
-// The matchmaking formats the duel server knows; each one has a ban list the API can
-// validate registered decks against.
-export const LIGHTNING_FORMATS = ["tcg", "edison", "jtp"] as const;
+// Formats the duel server opens a reserved duel for (rule tokens of its own); each one has
+// a ban list the API can validate registered decks against.
+export const LIGHTNING_FORMATS = ["tcg", "edison", "goat", "jtp"] as const;
 
 export type LightningFormat = (typeof LIGHTNING_FORMATS)[number];
 
