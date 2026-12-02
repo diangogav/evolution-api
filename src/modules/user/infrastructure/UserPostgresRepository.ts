@@ -1,6 +1,7 @@
 import { dataSource } from "../../../evolution-types/src/data-source";
 import { UserProfileEntity } from "../../../evolution-types/src/entities/UserProfileEntity";
 import { EmailChanges, EmailTakenError } from "../domain/EmailChanges";
+import { pickAccountByEmail } from "../domain/EmailLookup";
 import { EmailVerifications } from "../domain/EmailVerifications";
 import { User } from "../domain/User";
 import { UserRepository, VerifiedDiscordIdentity } from "../domain/UserRepository";
@@ -20,6 +21,9 @@ const IS_EMAIL_IN_USE = `SELECT 1 FROM "users" WHERE LOWER("email") = LOWER($1) 
 // The email guard makes a second use of the same link, or a stale one, a no-op.
 const CHANGE_EMAIL = `UPDATE "users" SET "email" = $3, "email_verified_at" = $4
 WHERE "id" = $1 AND "email" = $2 AND "deleted_at" IS NULL RETURNING "id"`;
+
+// Addresses were stored as typed for years: some carry stray spaces or capitals.
+const EMAIL_MATCHES = `LOWER(TRIM(user.email)) = LOWER(TRIM(:email))`;
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -99,7 +103,7 @@ export class UserPostgresRepository implements UserRepository, EmailVerification
 		const repository = dataSource.getRepository(UserProfileEntity);
 		const userProfileEntity = await repository
 			.createQueryBuilder("user")
-			.where("user.email = :email", { email })
+			.where(EMAIL_MATCHES, { email })
 			.orWhere("LOWER(user.username) = LOWER(:username)", { username })
 			.getOne();
 
@@ -127,11 +131,11 @@ export class UserPostgresRepository implements UserRepository, EmailVerification
 
 	async findByEmail(email: string): Promise<User | null> {
 		const repository = dataSource.getRepository(UserProfileEntity);
-		const userProfileEntity = await repository.findOne({
-			where: {
-				email,
-			},
-		});
+		const candidates = await repository
+			.createQueryBuilder("user")
+			.where(EMAIL_MATCHES, { email })
+			.getMany();
+		const userProfileEntity = pickAccountByEmail(candidates, email);
 
 		if (!userProfileEntity) {
 			return null;

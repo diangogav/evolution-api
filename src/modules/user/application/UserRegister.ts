@@ -2,9 +2,11 @@ import { UserProfileRole } from "src/evolution-types/src/types/UserProfileRole";
 import { EmailSender } from "../../../shared/email/domain/EmailSender";
 import { renderBrandedEmail } from "../../../shared/email/EmailTemplate";
 import { ConflictError } from "../../../shared/errors/ConflictError";
+import { InvalidArgumentError } from "../../../shared/errors/InvalidArgumentError";
 import { Hash } from "../../../shared/Hash";
 import { JWT } from "../../../shared/JWT";
 import { Logger } from "../../../shared/logger/domain/Logger";
+import { normalizeNewEmail } from "../domain/EmailChanges";
 import { CONFIRM_EMAIL_PARAGRAPH } from "../domain/EmailVerifications";
 import { GamePassword } from "../domain/GamePassword";
 import { EmailVerificationLinks } from "./EmailVerificationLinks";
@@ -32,7 +34,7 @@ export class UserRegister {
 
 	async register({
 		id,
-		email,
+		email: typedEmail,
 		username,
 		password,
 		discord,
@@ -49,6 +51,10 @@ export class UserRegister {
 		origin?: string | null;
 		referer?: string | null;
 	}): Promise<RegisteredUser> {
+		// Stored exactly as the user will type it later, so login and recovery find it.
+		const email = normalizeNewEmail(typedEmail);
+		if (!email) throw new InvalidArgumentError("the email address is not valid");
+
 		this.logger.info(`Creating new user ${email}`);
 
 		const existingUser = await this.repository.findByEmailOrUsername(email, username);

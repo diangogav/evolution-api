@@ -63,6 +63,30 @@ describe("UserRegister", () => {
 		expect(result.gamePassword.length).toBe(4);
 	});
 
+	it("stores and checks the address without the spaces typed around it", async () => {
+		const createSpy = spyOn(repository, "create");
+		const lookupSpy = spyOn(repository, "findByEmailOrUsername");
+
+		const result = await userRegister.register({ ...request, email: "  duelist@example.com " });
+
+		expect(lookupSpy).toHaveBeenCalledWith("duelist@example.com", request.username);
+		expect((createSpy.mock.calls[0][0] as User).email).toBe("duelist@example.com");
+		expect(result.email).toBe("duelist@example.com");
+	});
+
+	it.each([
+		"spaces in@example.com",
+		"no-at-sign",
+		"no-dot@example",
+	])("rejects the address %p without creating the account", async (email) => {
+		const createSpy = spyOn(repository, "create");
+
+		await expect(userRegister.register({ ...request, email })).rejects.toThrow(
+			InvalidArgumentError,
+		);
+		expect(createSpy).not.toHaveBeenCalled();
+	});
+
 	it("sends a welcome email without exposing the plaintext password or game PIN", async () => {
 		const emailSenderSendSpy = spyOn(emailSender, "send");
 
