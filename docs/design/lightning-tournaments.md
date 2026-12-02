@@ -79,7 +79,7 @@ The shared schema already holds three empty tables from the retired proxy: `ligh
 
 | Table | Key points |
 |---|---|
-| `lightning_tournaments` | `id`, `name`, `format` (`tcg` / `edison` / `jtp`, as the matchmaking formats), `status`, `season`, `registration_opens_at`, `starts_at`, `ends_at`, `turn_time_seconds`, `lobby_timeout_seconds`, `min_players`, `max_players`, `points_by_position` jsonb, `essence_by_position` jsonb, `created_by`, `cancelled_reason`, timestamps |
+| `lightning_tournaments` | `id`, `name`, `format` (`tcg` / `edison` / `goat` / `jtp`, rule tokens of the duel server), `status`, `season`, `registration_opens_at`, `starts_at`, `ends_at`, `turn_time_seconds`, `lobby_timeout_seconds`, `min_players`, `max_players`, `points_by_position` jsonb, `essence_by_position` jsonb, `created_by`, `cancelled_reason`, timestamps |
 | `lightning_entries` | PK (`tournament_id`, `user_id`); `registered_at`; `status` (`active`, `withdrawn`, `removed`); `presence` (`idle`, `paired`, `playing`, `away`); `deck` jsonb (the registered lists); `score`, `wins`, `draws`, `losses`, `games_played`, `no_shows`; `last_opponent_id`; `idle_since` |
 | `lightning_games` | PK `reservation_id`; `tournament_id`; `seat0_user_id`, `seat1_user_id`; `issued_at`; `status` (`pending`, `applied`, `voided`); `resolution` (`seat0_win`, `seat1_win`, `draw`, `void`, `no_show`); `reason`; `applied_at` |
 | `lightning_results` | PK (`tournament_id`, `user_id`); `position`, `score`, `wins`, `draws`, `losses`, `tiebreak`, `points_awarded`, `essence_awarded`, `achievements` jsonb (the achievements this tournament unlocked: `code`, `name`, `essenceReward`) |

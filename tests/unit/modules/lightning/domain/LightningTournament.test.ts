@@ -92,7 +92,7 @@ describe("lightningTournament", () => {
 		const cases: Array<Partial<Parameters<typeof lightningTournament>[0]>> = [
 			{ name: "   " },
 			{ name: "x".repeat(81) },
-			{ format: "goat" as never },
+			{ format: "rush" as never },
 			{ registrationOpensAt: new Date("2026-11-10T20:00:01Z") },
 			{ endsAt: input.startsAt },
 			{ startsAt: NOW },

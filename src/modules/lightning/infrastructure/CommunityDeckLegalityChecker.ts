@@ -11,7 +11,12 @@ import { DeckLegalityChecker } from "../domain/DeckLegalityChecker";
 import { LightningDeck } from "../domain/LightningEntry";
 import { LightningFormat } from "../domain/LightningTournament";
 
-const LIST_OF: Record<LightningFormat, FormatListId> = { tcg: "tcg", edison: "edison", jtp: "jtp" };
+const LIST_OF: Record<LightningFormat, FormatListId> = {
+	tcg: "tcg",
+	edison: "edison",
+	goat: "goat",
+	jtp: "jtp",
+};
 
 type Cached<T> = { value: T; fetchedAt: number };
 
