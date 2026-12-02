@@ -1,6 +1,6 @@
 // The format lists decks are validated against. The sync uses the lists its categories
 // name; JTP has no community category and serves deck checks elsewhere (lightning entries).
-export const FORMAT_LIST_IDS = ["tcg", "genesys", "edison", "jtp"] as const;
+export const FORMAT_LIST_IDS = ["tcg", "genesys", "edison", "goat", "jtp"] as const;
 
 export type FormatListId = (typeof FORMAT_LIST_IDS)[number];
 
@@ -16,4 +16,5 @@ export const COMMUNITY_DECK_CATEGORIES: readonly CommunityDeckCategory[] = [
 	{ category: "Tournament Meta Decks", list: "tcg", requiresViews: false },
 	{ category: "Tournament Meta Decks (Genesys)", list: "genesys", requiresViews: false },
 	{ category: "Edison Format Decks", list: "edison", requiresViews: true },
+	{ category: "Goat Format Decks", list: "goat", requiresViews: true },
 ];

@@ -52,6 +52,7 @@ const LISTS: Record<FormatListId, ReturnType<typeof edisonList>> = {
 	tcg: blacklist([]),
 	genesys: blacklist([], "Genesys"),
 	edison: edisonList(),
+	goat: blacklist([], "2005.4 GOAT"),
 	jtp: blacklist([], "JTP"),
 };
 
@@ -106,6 +107,7 @@ describe("SyncCommunityDecks", () => {
 			"Tournament Meta Decks": [legal("1")],
 			"Tournament Meta Decks (Genesys)": [legal("2")],
 			"Edison Format Decks": [edison("3")],
+			"Goat Format Decks": [legal("4")],
 		});
 
 		const result = await sync.run(NOW);
@@ -115,6 +117,7 @@ describe("SyncCommunityDecks", () => {
 			["1", "2026.9 TCG"],
 			["2", "Genesys"],
 			["3", "2010.3 Edison"],
+			["4", "2005.4 GOAT"],
 		]);
 	});
 
