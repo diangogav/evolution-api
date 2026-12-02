@@ -8,6 +8,10 @@ import {
 	LIGHTNING_BOTS,
 	LightningBotFill1783500000000,
 } from "../../../src/migrations/1783500000000-lightning-bot-fill";
+import {
+	AddGoatLightningBots1783801000000,
+	GOAT_LIGHTNING_BOTS,
+} from "../../../src/migrations/1783801000000-add-goat-lightning-bots";
 import { AddLightningResultAchievements1783000000000 } from "../../../src/migrations/1783000000000-add-lightning-result-achievements";
 
 function recordingRunner() {
@@ -181,5 +185,65 @@ describe("LightningBotFill migration", () => {
 			`DELETE FROM "users" WHERE "id" = ANY($1)`,
 		]);
 		expect(calls[1].params).toEqual([LIGHTNING_BOTS.map((bot) => bot.id)]);
+	});
+});
+
+describe("AddGoatLightningBots migration", () => {
+	function runner(taken: Array<{ username: string; email: string }> = []) {
+		const calls: Array<{ sql: string; params?: unknown[] }> = [];
+		const queryRunner = {
+			query: async (sql: string, params?: unknown[]) => {
+				calls.push({ sql, params });
+				return sql.startsWith("SELECT") ? taken : [];
+			},
+		} as unknown as QueryRunner;
+		return { queryRunner, calls };
+	}
+
+	it("seeds one unusable user and one Goat roster row per advent boss", async () => {
+		const { queryRunner, calls } = runner();
+
+		await new AddGoatLightningBots1783801000000().up(queryRunner);
+
+		const users = calls.filter((call) => call.sql.startsWith(`INSERT INTO "users"`));
+		const accounts = calls.filter((call) =>
+			call.sql.startsWith(`INSERT INTO "lightning_bot_accounts"`),
+		);
+		expect(users).toHaveLength(7);
+		expect(accounts.map((call) => call.params?.slice(1, 3))).toEqual(
+			GOAT_LIGHTNING_BOTS.map((bot) => ["goat", bot.botName]),
+		);
+		const fenn = users.find((call) => call.params?.[1] === "Fenn Bot");
+		expect(fenn?.params?.[0]).toBe(accounts[0].params?.[0]);
+		expect(fenn?.params?.[3]).toBe("advfenn@bots.evolution.invalid");
+		expect(String(fenn?.params?.[2])).toStartWith("$2");
+	});
+
+	it("names bots that the first roster does not hold", () => {
+		const first = new Set(LIGHTNING_BOTS.map((bot) => bot.id));
+		const firstNames = new Set(LIGHTNING_BOTS.map((bot) => `${bot.botName} Bot`.toLowerCase()));
+
+		expect(GOAT_LIGHTNING_BOTS.some((bot) => first.has(bot.id))).toBe(false);
+		expect(GOAT_LIGHTNING_BOTS.some((bot) => firstNames.has(bot.username.toLowerCase()))).toBe(
+			false,
+		);
+	});
+
+	it("refuses to seed over a username or address already taken", async () => {
+		const { queryRunner, calls } = runner([{ username: "Fenn Bot", email: "x@y.z" }]);
+
+		await expect(new AddGoatLightningBots1783801000000().up(queryRunner)).rejects.toThrow(
+			"Fenn Bot",
+		);
+		expect(calls.some((call) => call.sql.startsWith("INSERT"))).toBe(false);
+	});
+
+	it("deletes exactly its bot users on revert and keeps the roster table", async () => {
+		const { queryRunner, calls } = runner();
+
+		await new AddGoatLightningBots1783801000000().down(queryRunner);
+
+		expect(calls.map((call) => call.sql)).toEqual([`DELETE FROM "users" WHERE "id" = ANY($1)`]);
+		expect(calls[0].params).toEqual([GOAT_LIGHTNING_BOTS.map((bot) => bot.id)]);
 	});
 });
