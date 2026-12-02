@@ -3,7 +3,9 @@ import { describe, expect, it } from "bun:test";
 import {
 	MAX_NO_SHOWS,
 	MAX_SWISS_NO_SHOWS,
+	LightningEntry,
 	newLightningEntry,
+	recordArenaGameOutcome,
 	recordBye,
 	recordGameOutcome,
 	recordSwissGameOutcome,
@@ -172,5 +174,52 @@ describe("recordBye", () => {
 		});
 
 		expect(recordBye(entry)).toEqual({ ...entry, score: 3, wins: 1, gamesPlayed: 1 });
+	});
+});
+
+describe("recordArenaGameOutcome", () => {
+	const NOW = new Date("2026-12-02T22:00:00.000Z");
+	const playing = (botName: string | null = null): LightningEntry => ({
+		...newLightningEntry({
+			tournamentId: "t",
+			userId: "u",
+			deck: { main: [], extra: [], side: [] },
+			now: NOW,
+			running: true,
+		}),
+		presence: "playing",
+		botName,
+	});
+
+	it("scores a played duel and parks the player until they ask for a rival", () => {
+		for (const outcome of ["win", "draw", "loss"] as const) {
+			expect(recordArenaGameOutcome(playing(), outcome, NOW)).toMatchObject({
+				presence: "away",
+				idleSince: null,
+				gamesPlayed: 1,
+			});
+		}
+	});
+
+	it("sends a bot straight back to the queue", () => {
+		expect(recordArenaGameOutcome(playing("AdvFenn"), "win", NOW)).toMatchObject({
+			presence: "idle",
+			idleSince: NOW,
+		});
+	});
+
+	it("returns the player to the queue after a voided game, where nobody played", () => {
+		expect(recordArenaGameOutcome(playing(), "void", NOW)).toMatchObject({
+			presence: "idle",
+			idleSince: NOW,
+			gamesPlayed: 0,
+		});
+	});
+
+	it("still counts a no-show as a strike", () => {
+		expect(recordArenaGameOutcome(playing(), "no_show", NOW)).toMatchObject({
+			presence: "away",
+			noShows: 1,
+		});
 	});
 });

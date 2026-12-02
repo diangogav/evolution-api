@@ -5,7 +5,7 @@ import {
 	EntryGameOutcome,
 	isBotEntry,
 	LightningEntry,
-	recordGameOutcome,
+	recordArenaGameOutcome,
 	recordSwissGameOutcome,
 } from "../domain/LightningEntry";
 import { LightningEntryRepository } from "../domain/LightningEntryRepository";
@@ -111,7 +111,7 @@ export class ApplyLightningGame {
 			await this.entries.update(
 				swiss
 					? recordSwissGameOutcome(entry, outcome, now)
-					: recordGameOutcome(entry, outcome, now),
+					: recordArenaGameOutcome(entry, outcome, now),
 				manager,
 			);
 		}
