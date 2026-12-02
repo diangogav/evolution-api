@@ -103,8 +103,8 @@ describe("GetMyLightningState", () => {
 		const state = await getState.run({ ...input, now: endedAt });
 
 		expect(state).toMatchObject({
-			entry: { score: 3, wins: 1, gamesPlayed: 1, presence: "idle" },
-			state: "idle",
+			entry: { score: 3, wins: 1, gamesPlayed: 1, presence: "away" },
+			state: "away",
 			game: null,
 			lastGame: {
 				reservationId: game.reservationId,

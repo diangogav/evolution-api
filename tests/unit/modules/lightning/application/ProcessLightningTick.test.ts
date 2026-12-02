@@ -121,7 +121,7 @@ describe("ProcessLightningTick", () => {
 		});
 	});
 
-	it("applies finished games and keeps the freed pair waiting for new opponents", async () => {
+	it("applies finished games and parks the pair until each player asks for a rival", async () => {
 		const { world, tick } = setup();
 		world.seedRunning([ALICE, BOB, CAROL, DAVE]);
 		const game = world.seedGame(ALICE, BOB);
@@ -131,11 +131,11 @@ describe("ProcessLightningTick", () => {
 		const result = await tick.run(RUNNING_AT);
 
 		expect(result).toMatchObject({ applied: 1, paired: 0 });
-		expect(world.entry(ALICE)).toMatchObject({ score: 3, presence: "idle", lastOpponentId: BOB });
-		expect(world.entry(BOB)).toMatchObject({ presence: "idle", lastOpponentId: ALICE });
+		expect(world.entry(ALICE)).toMatchObject({ score: 3, presence: "away", lastOpponentId: BOB });
+		expect(world.entry(BOB)).toMatchObject({ presence: "away", lastOpponentId: ALICE });
 	});
 
-	it("pairs freed players across finished games in the same tick", async () => {
+	it("pairs no one who just finished a duel until they ask for a rival", async () => {
 		const { world, tick } = setup();
 		world.seedRunning([ALICE, BOB, CAROL, DAVE]);
 		const first = world.seedGame(ALICE, BOB);
@@ -143,9 +143,14 @@ describe("ProcessLightningTick", () => {
 		world.record(first.reservationId, decided(0));
 		world.record(second.reservationId, decided(0));
 
-		const result = await tick.run(RUNNING_AT);
+		expect(await tick.run(RUNNING_AT)).toMatchObject({ applied: 2, paired: 0 });
 
-		expect(result).toMatchObject({ applied: 2, paired: 2 });
+		for (const player of [ALICE, BOB, CAROL, DAVE]) {
+			world.seedEntry(player, { ...world.entry(player), presence: "idle", idleSince: RUNNING_AT });
+		}
+		const result = await tick.run(new Date(RUNNING_AT.getTime() + 5_000));
+
+		expect(result).toMatchObject({ paired: 2 });
 		expect(world.entry(ALICE)?.lastOpponentId).not.toBe(BOB);
 		expect(world.entry(CAROL)?.lastOpponentId).not.toBe(DAVE);
 	});

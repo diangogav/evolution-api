@@ -16,7 +16,7 @@ import {
 const later = (ms: number) => new Date(RUNNING_AT.getTime() + ms);
 
 describe("ApplyLightningGame", () => {
-	it("scores a decided duel for both seats, frees them and resolves the game once", async () => {
+	it("scores a decided duel for both seats, parks them until they ask for a rival, and resolves the game once", async () => {
 		const world = new World();
 		world.seedRunning([ALICE, BOB, CAROL]);
 		const game = world.seedGame(ALICE, BOB);
@@ -28,11 +28,11 @@ describe("ApplyLightningGame", () => {
 			score: 0,
 			losses: 1,
 			gamesPlayed: 1,
-			presence: "idle",
-			idleSince: later(60_000),
+			presence: "away",
+			idleSince: null,
 			lastOpponentId: BOB,
 		});
-		expect(world.entry(BOB)).toMatchObject({ score: 3, wins: 1, gamesPlayed: 1, presence: "idle" });
+		expect(world.entry(BOB)).toMatchObject({ score: 3, wins: 1, gamesPlayed: 1, presence: "away" });
 		expect(world.games.get(game.reservationId)).toMatchObject({
 			status: "applied",
 			resolution: "seat1_win",

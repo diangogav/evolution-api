@@ -26,7 +26,7 @@ Worker  pairing tick (every 5 s while running)          → API    idle players 
 Client  GET /lightning/{id}/me (poll 3 s)               → API    { state: paired, password "rv#<id>", seat, opponent }
 Client  WS handshake (game ticket) + pass rv#<id>       → Server claim; create the room from the reservation; both seats ready → duel
 Server  game over / abandon                             → Server UPDATE reserved_duels (existing plugin and core paths)
-Worker  apply tick + /me                                → API    ApplyLightningGame: score, entries back to idle, next pairing
+Worker  apply tick + /me                                → API    ApplyLightningGame: score, both players away until each asks for a rival
 Worker  tick at ends_at                                 → API    finishing: no new pairings; live games finish
 Worker  no live games                                   → API    completed: standings, lightning_results, lightning_rankings, essence
 ```
@@ -132,6 +132,7 @@ The API also revokes the reservation on `void` and `no_show` so a late claim can
 
 ## Presence and leaving
 
+- After a played duel (win, draw or loss) an arena player is `away`: nobody is paired straight into the next duel, and the player asks for a rival with "I'm back" (`POST …/entries/me/resume`) when ready. Bots go back to `idle` at once, and so does a player whose game was voided, since nobody played it.
 - `presence = away` also happens when the player closes the tournament page: the client sends `POST …/entries/me/pause` on leave and the entry is skipped by pairing until `resume`. A paired or playing player cannot pause; the game runs its course.
 - `DELETE /lightning/{id}/entries/me` withdraws. During a live game the withdrawal is recorded and applied when the game record arrives (the withdrawing player's result still counts for the opponent).
 - A banned user (`requireUser` + `banGuard`) cannot enter; an existing entry of a user banned mid-tournament is `removed` on the next tick.

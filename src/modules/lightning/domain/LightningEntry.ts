@@ -121,6 +121,20 @@ export function recordGameOutcome(
 	}
 }
 
+// An arena player chooses when to face the next rival: after a played duel the entry waits
+// away until the player asks for one (`resume`), so nobody is thrown into a duel before they
+// are ready. Bots go straight back to the queue, and a voided game, where nobody played,
+// returns the player to the queue they had asked for.
+export function recordArenaGameOutcome(
+	entry: LightningEntry,
+	outcome: EntryGameOutcome,
+	now: Date,
+): LightningEntry {
+	const recorded = recordGameOutcome(entry, outcome, now);
+	if (isBotEntry(entry) || outcome === "void" || recorded.presence !== "idle") return recorded;
+	return { ...recorded, presence: "away", idleSince: null };
+}
+
 // Swiss has no away state: between rounds every active player waits for the next pairing, so
 // a missed room is a lost game with a strike, and the second strike drops the player.
 export function recordSwissGameOutcome(
