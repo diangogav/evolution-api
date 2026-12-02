@@ -6,7 +6,7 @@ import { isNewestTcgSection, parseLflist } from "./parseLflist";
 const EVOLUTION_ASSETS = "https://raw.githubusercontent.com/diangogav/evolution-assets/main";
 
 // The same lists the client validates decks with: the moecube base list for TCG and the
-// evolution-assets lists for Edison (whitelist with our errata ids), Genesys and JTP.
+// evolution-assets lists for Edison and Goat (whitelists with our errata ids), Genesys and JTP.
 // TCG also reads evolution-assets' bridge, which publishes a new TCG list before the base
 // list ships it; the newest dated list wins, the base list on a tie, as in the client.
 export const FORMAT_LISTS: Record<
@@ -27,6 +27,10 @@ export const FORMAT_LISTS: Record<
 	edison: {
 		urls: [`${EVOLUTION_ASSETS}/lflist/edison.lflist.conf`],
 		section: (header) => header === "2010.3 Edison",
+	},
+	goat: {
+		urls: [`${EVOLUTION_ASSETS}/lflist/goat.lflist.conf`],
+		section: (header) => header === "2005.4 GOAT",
 	},
 	jtp: {
 		urls: [`${EVOLUTION_ASSETS}/lflist/jtp.lflist.conf`],

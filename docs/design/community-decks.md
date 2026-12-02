@@ -12,6 +12,7 @@ Legal decks from YGOPRODeck, synced daily by this API and served to the client's
 | TCG list | newest `!… TCG` section of `https://cdntx.moecube.com/ygopro-database/zh-CN/lflist.conf` | The base list the client loads. A blacklist. |
 | Genesys list | `evolution-assets/main/lflist/genesys.lflist.conf`, section `Genesys` | A blacklist; its third column (point cost) is ignored, so point budgets are not checked. |
 | Edison list | `evolution-assets/main/lflist/edison.lflist.conf`, section `2010.3 Edison` | A whitelist that lists our pre-errata ids instead of the real passcodes. |
+| Goat list | `evolution-assets/main/lflist/goat.lflist.conf`, section `2005.4 GOAT` | A whitelist that lists our pre-errata ids instead of the real passcodes. |
 | Alternates | `evolution-assets/main/cdb/alternates.json` | `{ version: 1, alternates: { "<original>": ["<alt>"] } }`, built from every cdb's `alias`. |
 
 | YGOPRODeck category | Validated against |
@@ -19,11 +20,12 @@ Legal decks from YGOPRODeck, synced daily by this API and served to the client's
 | `Tournament Meta Decks` | TCG list |
 | `Tournament Meta Decks (Genesys)` | Genesys list |
 | `Edison Format Decks` | Edison list |
+| `Goat Format Decks` | Goat list |
 
 ## Curation (`src/modules/community-decks/domain`)
 
-1. **Quality** (`meetsQuality`): tournament categories pass; an Edison upload needs
-   `COMMUNITY_DECKS_EDISON_MIN_VIEWS` views.
+1. **Quality** (`meetsQuality`): tournament categories pass; an Edison or Goat upload
+   needs `COMMUNITY_DECKS_EDISON_MIN_VIEWS` views.
 2. **Normalize** (`normalizeDeck`): a card the list does not allow is swapped for an
    alternate the list explicitly allows (Armory Arm 29071332 → 910003009). An alternate a
    blacklist merely does not mention never qualifies, so a banned card cannot come back
@@ -36,7 +38,7 @@ Legal decks from YGOPRODeck, synced daily by this API and served to the client's
 
 Illegal decks are never stored. Not checked: whether a passcode exists at all under a
 blacklist (no cdb is read), Genesys point budgets, and alternate artworks under the Edison
-whitelist (only original → alternate swaps are made).
+and Goat whitelists (only original → alternate swaps are made).
 
 ## Sync (`SyncCommunityDecks`)
 

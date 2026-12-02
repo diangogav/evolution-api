@@ -24,11 +24,12 @@ const GENESYS = category("Tournament Meta Decks (Genesys)");
 const EDISON = category("Edison Format Decks");
 
 describe("COMMUNITY_DECK_CATEGORIES", () => {
-	it("maps the three YGOPRODeck categories to our format lists", () => {
+	it("maps the YGOPRODeck categories to our format lists", () => {
 		expect(COMMUNITY_DECK_CATEGORIES.map(({ category, list }) => [category, list])).toEqual([
 			["Tournament Meta Decks", "tcg"],
 			["Tournament Meta Decks (Genesys)", "genesys"],
 			["Edison Format Decks", "edison"],
+			["Goat Format Decks", "goat"],
 		]);
 	});
 });
