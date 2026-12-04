@@ -41,6 +41,7 @@ import { rankedTiersRouter } from "./routes/ranked-tiers-router";
 import { adminCosmeticsRouter } from "./routes/admin-cosmetics-router";
 import { adminModerationRouter } from "./routes/admin-moderation-router";
 import { adminEventsRouter } from "./routes/admin-events-router";
+import { adminPlayersRouter } from "./routes/admin-players-router";
 import { adminStatsRouter } from "./routes/admin-stats-router";
 import { sessionRouter } from "./routes/session-router";
 import { statsRouter } from "./routes/stats-router";
@@ -139,6 +140,7 @@ export function mountApiV1Routes(app: Elysia) {
 			.use(adminCosmeticsRouter)
 			.use(adminModerationRouter)
 			.use(adminStatsRouter)
+			.use(adminPlayersRouter)
 			.use(adminEventsRouter)
 			.use(missionsRouter)
 			.use(essenceRouter)
