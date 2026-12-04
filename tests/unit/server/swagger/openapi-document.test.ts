@@ -90,6 +90,8 @@ const PROTECTED_OPERATIONS = [
 	"POST /api/v1/admin/matches/annulments",
 	"POST /api/v1/admin/matches/annulments/reversals",
 	"GET /api/v1/admin/stats/activity",
+	"GET /api/v1/admin/stats/pulse",
+	"GET /api/v1/admin/stats/hourly",
 	"GET /api/v1/admin/events/",
 	"GET /api/v1/admin/events/{eventId}/stats",
 	"POST /api/v1/lightning/",
