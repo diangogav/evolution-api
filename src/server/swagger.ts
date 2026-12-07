@@ -69,6 +69,14 @@ const TAGS = [
 		description: "Find players and read their activity for the backoffice (admin only)",
 	},
 	{
+		name: "Economy Stats",
+		description: "Essence movements, balances, store sales and buyers (admin only)",
+	},
+	{
+		name: "Advent Stats",
+		description: "Advent calendar progress per door and per player (admin only)",
+	},
+	{
 		name: "Event Stats",
 		description: "Event catalog and per event run, wave, deck and duel stats (admin only)",
 	},
@@ -96,6 +104,8 @@ const TAG_GROUPS = [
 			"Cosmetics Admin",
 			"Activity Stats",
 			"Player Insights",
+			"Economy Stats",
+			"Advent Stats",
 			"Event Stats",
 			"Lightning Admin",
 			"Player Reports Admin",

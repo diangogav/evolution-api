@@ -95,6 +95,8 @@ const PROTECTED_OPERATIONS = [
 	"GET /api/v1/admin/players/search",
 	"GET /api/v1/admin/players/account/{id}",
 	"GET /api/v1/admin/players/unregistered",
+	"GET /api/v1/admin/stats/economy",
+	"GET /api/v1/admin/stats/advent",
 	"GET /api/v1/admin/events/",
 	"GET /api/v1/admin/events/{eventId}/stats",
 	"POST /api/v1/lightning/",
