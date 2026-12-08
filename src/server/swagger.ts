@@ -65,6 +65,10 @@ const TAGS = [
 		description: "Daily, weekly and monthly server activity for the backoffice (admin only)",
 	},
 	{
+		name: "Player Insights",
+		description: "Find players and read their activity for the backoffice (admin only)",
+	},
+	{
 		name: "Event Stats",
 		description: "Event catalog and per event run, wave, deck and duel stats (admin only)",
 	},
@@ -91,6 +95,7 @@ const TAG_GROUPS = [
 			"Match Moderation",
 			"Cosmetics Admin",
 			"Activity Stats",
+			"Player Insights",
 			"Event Stats",
 			"Lightning Admin",
 			"Player Reports Admin",
