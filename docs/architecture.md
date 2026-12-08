@@ -41,12 +41,14 @@ Modules that exist today (`src/modules/*`):
 | `assets` | Signed URLs and storage for cosmetic asset files, backed by R2. |
 | `auth` | Login use case and its request/response schemas. |
 | `activity-stats` | Daily, weekly and monthly server activity (new users, active players, ranked/unranked/EvoDuel matches, per ban list) for the backoffice. |
+| `advent-stats` | Per door and per player progress of an advent calendar, its duel outcomes and the essence it paid and charged, for the backoffice. |
 | `ban-list` | Ban list catalog and grouping by format. |
 | `catalog` | Cosmetics catalog: listing, admin listing, publishing, seeding standard cosmetics. |
 | `emote-bar` | A player's equipped emote bar — own view and public view. |
 | `community-decks` | Legal decks synced from YGOPRODeck and the public endpoints that list them (see `design/community-decks.md`). |
 | `entitlements` | What cosmetics a user has access to, and granting them. |
 | `event-run` | Seasonal event gauntlets: the event catalog, runs, event duels and their worker. |
+| `economy-stats` | Essence earned and spent by kind and day, balances and holders, store sales and top buyers, for the backoffice. |
 | `event-stats` | Per-event run, wave, deck and player stats for the backoffice. |
 | `lightning` | Lightning tournaments: short arenas that pair idle players continuously by score, or Swiss rounds (see `design/lightning-swiss.md`), one reserved duel per pairing, with standings, season ranking and prizes, and their worker (see `design/lightning-tournaments.md`); and a chat per tournament, posted over HTTP and read as an SSE stream fanned out through Redis pub/sub (see `design/lightning-chat.md`). |
 | `loadout` | A player's equipped cosmetics — own view and public view. |
@@ -106,6 +108,7 @@ Routers (`src/server/routes/`) and `src/server/composition/` are the composition
 | `adminPlayerReportsRouter` | `/admin/player-reports` | `src/server/routes/player-reports-router.ts` |
 | `adminModerationRouter` | `/admin/matches` | `src/server/routes/admin-moderation-router.ts` |
 | `adminStatsRouter` | `/admin/stats` | `src/server/routes/admin-stats-router.ts` |
+| `adminInsightsRouter` | `/admin/stats` | `src/server/routes/admin-insights-router.ts` |
 | `adminEventsRouter` | `/admin/events` | `src/server/routes/admin-events-router.ts` |
 | `missionsRouter` | `/me/missions` | `src/server/routes/missions-router.ts` |
 | `essenceRouter` | `/me/essence` | `src/server/routes/shop-router.ts` |
@@ -127,7 +130,7 @@ Both `DataSource`s point at the same Postgres instance but track migrations inde
 
 `src/evolution-types/` is the schema package shared by this API and EDOpro-server-ts, vendored by both as a git submodule. Its entities and migrations change in the evolution-types repository and reach this API by bumping the submodule; they are never edited inside this checkout. Its migrations run with the package's own `migration:run`. The cosmetics `DataSource` declares its foreign key to `users(id)` in raw SQL inside its own migration, so it never manages the shared `users` table.
 
-Module-to-DataSource mapping: `catalog`, `loadout`, `emote-bar`, `entitlements`, `community-decks`, `advent-calendar`, `event-run`, `event-stats`, `lightning`, `player-reports`, `reserved-duel`, `rewards` and `user-decks` use the cosmetics `DataSource` (`account-formats` reads and writes `formats` on the shared `users` table; `rewards` also reads matches and achievements from the shared schema through its `*Source` adapters; `user`'s `UserDirectoryPostgresRepository` reads usernames from the shared `users` table; `account-formats`, `advent-calendar`, `event-run`, `event-stats`, `lightning`, `reserved-duel` and `user-decks` query through `src/shared/persistence/runQuery.ts`, and `lightning` reads usernames and bans from the shared tables in place). Every other module that touches Postgres (`activity-stats`, `user`, `achievements`, `match`, `match-annulment`, `points-ledger`, `rating`, `stats`, `tiers`, `ban-list`) uses the shared `evolution-types` `DataSource`. `ticket` uses Redis, not Postgres. Both `DataSource`s are initialized at startup in `src/index.ts`.
+Module-to-DataSource mapping: `catalog`, `loadout`, `emote-bar`, `entitlements`, `community-decks`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `player-reports`, `reserved-duel`, `rewards` and `user-decks` use the cosmetics `DataSource` (`account-formats` reads and writes `formats` on the shared `users` table; `rewards` also reads matches and achievements from the shared schema through its `*Source` adapters; `user`'s `UserDirectoryPostgresRepository` reads usernames from the shared `users` table; `account-formats`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `reserved-duel` and `user-decks` query through `src/shared/persistence/runQuery.ts`, `lightning` reads usernames and bans from the shared tables in place, and `advent-stats` and `economy-stats` read usernames and matches the same way). Every other module that touches Postgres (`activity-stats`, `user`, `achievements`, `match`, `match-annulment`, `points-ledger`, `rating`, `stats`, `tiers`, `ban-list`) uses the shared `evolution-types` `DataSource`. `ticket` uses Redis, not Postgres. Both `DataSource`s are initialized at startup in `src/index.ts`.
 
 ## Errors
 
