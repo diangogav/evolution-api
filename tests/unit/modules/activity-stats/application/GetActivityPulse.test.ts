@@ -41,16 +41,22 @@ describe("GetActivityPulse", () => {
 		const repository = new FakePulseRepository();
 		const now = new Date("2026-12-04T18:41:00.000Z");
 
-		const result = await new GetActivityPulse(repository).run({ now });
+		const result = await new GetActivityPulse(repository).run({ now, period: "day" });
 
 		expect(result.now).toBe("2026-12-04T18:41:00.000Z");
-		expect(result.today).toEqual({ start: "2026-12-04T00:00:00.000Z", ...COUNTS });
-		expect(result.yesterday).toEqual({
+		expect(result.period).toBe("day");
+		expect(result.current).toEqual({
+			start: "2026-12-04T00:00:00.000Z",
+			end: "2026-12-04T18:41:00.000Z",
+			...COUNTS,
+		});
+		expect(result.previous).toEqual({
 			start: "2026-12-03T00:00:00.000Z",
+			end: "2026-12-03T18:41:00.000Z",
 			...COUNTS,
 			newUsers: 37,
 		});
-		expect(result.byBanListToday.map((entry) => entry.banListName)).toEqual([
+		expect(result.byBanList.map((entry) => entry.banListName)).toEqual([
 			"2026.10 TCG",
 			"2010.03 Edison",
 		]);
@@ -60,6 +66,22 @@ describe("GetActivityPulse", () => {
 		});
 		expect(repository.banListWindows).toEqual([
 			{ from: new Date("2026-12-04T00:00:00.000Z"), to: now },
+		]);
+	});
+
+	it("counts the month so far and last month up to the same point, ban lists for this month", async () => {
+		const repository = new FakePulseRepository();
+		const now = new Date("2026-12-04T18:41:00.000Z");
+
+		const result = await new GetActivityPulse(repository).run({ now, period: "month" });
+
+		expect(result.period).toBe("month");
+		expect(repository.windows).toEqual([
+			{ from: new Date("2026-12-01T00:00:00.000Z"), to: now },
+			{ from: new Date("2026-11-01T00:00:00.000Z"), to: new Date("2026-11-04T18:41:00.000Z") },
+		]);
+		expect(repository.banListWindows).toEqual([
+			{ from: new Date("2026-12-01T00:00:00.000Z"), to: now },
 		]);
 	});
 });

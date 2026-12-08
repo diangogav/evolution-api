@@ -39,10 +39,13 @@ export const ActivityStatsSchema = t.Object({
 	),
 });
 
-const pulseDay = (description: string) =>
+const pulseWindow = (description: string) =>
 	t.Object(
 		{
-			start: isoTimestamp("Start of the day (UTC midnight)"),
+			start: isoTimestamp("Start of the window, inclusive"),
+			end: isoTimestamp(
+				"End of the window, exclusive: now, or the same point of the previous period",
+			),
 			newUsers: count("Accounts created in the window and not deleted"),
 			activePlayers: count("Distinct users who played at least one ranked or unranked match"),
 			rankedMatches: count("Ranked games that are not annulled or deleted"),
@@ -54,17 +57,23 @@ const pulseDay = (description: string) =>
 		{ description },
 	);
 
+export const PulsePeriodSchema = t.Union(
+	[t.Literal("day"), t.Literal("week"), t.Literal("month")],
+	{ description: "Day from UTC midnight, week from Monday, or calendar month" },
+);
+
 export const ActivityPulseSchema = t.Object({
 	now: isoTimestamp("Moment the counts were taken"),
-	today: pulseDay("From UTC midnight until now"),
-	yesterday: pulseDay("From yesterday's UTC midnight until 24 hours before now"),
-	byBanListToday: t.Array(
+	period: PulsePeriodSchema,
+	current: pulseWindow("From the start of the current period until now"),
+	previous: pulseWindow("The previous period, cut at the same point"),
+	byBanList: t.Array(
 		t.Object({
 			banListName: t.String(),
-			rankedMatches: count("Ranked games today on this ban list"),
-			unrankedMatches: count("Unranked matches today on this ban list"),
+			rankedMatches: count("Ranked games in the current period on this ban list"),
+			unrankedMatches: count("Unranked matches in the current period on this ban list"),
 		}),
-		{ description: "Ban lists played today, busiest first" },
+		{ description: "Ban lists played in the current period, busiest first" },
 	),
 });
 

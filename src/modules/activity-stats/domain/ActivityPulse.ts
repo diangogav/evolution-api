@@ -28,16 +28,46 @@ export interface ActivityPulseRepository {
 	countBanLists(window: ActivityWindow): Promise<BanListCount[]>;
 }
 
+export const PULSE_PERIODS = ["day", "week", "month"] as const;
+export type PulsePeriod = (typeof PULSE_PERIODS)[number];
+
 /**
- * Today so far against yesterday up to the same time of day, so a morning check is
- * not compared with a whole finished day. Days start at UTC midnight, like the
- * activity buckets.
+ * The current day, week or month so far against the previous one cut at the same
+ * point, so a check in the middle of a period is never compared with a finished one.
+ * Periods start at UTC midnight like the activity buckets; weeks start on Monday.
+ * A month is cut at the same elapsed time into the previous month, capped at its
+ * end, so the 31st is compared with the whole of a 30-day month.
  */
-export function pulseWindows(now: Date): { today: ActivityWindow; yesterday: ActivityWindow } {
+export function pulseWindows(
+	now: Date,
+	period: PulsePeriod,
+): { current: ActivityWindow; previous: ActivityWindow } {
 	const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+	if (period === "day") return shiftedBack(midnight, now, DAY_MS);
+	if (period === "week") {
+		const daysSinceMonday = (new Date(midnight).getUTCDay() + 6) % 7;
+		return shiftedBack(midnight - daysSinceMonday * DAY_MS, now, 7 * DAY_MS);
+	}
+	const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+	const previousStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
+	const elapsed = now.getTime() - start;
 	return {
-		today: { from: new Date(midnight), to: now },
-		yesterday: { from: new Date(midnight - DAY_MS), to: new Date(now.getTime() - DAY_MS) },
+		current: { from: new Date(start), to: now },
+		previous: {
+			from: new Date(previousStart),
+			to: new Date(Math.min(previousStart + elapsed, start)),
+		},
+	};
+}
+
+function shiftedBack(
+	start: number,
+	now: Date,
+	length: number,
+): { current: ActivityWindow; previous: ActivityWindow } {
+	return {
+		current: { from: new Date(start), to: now },
+		previous: { from: new Date(start - length), to: new Date(now.getTime() - length) },
 	};
 }
 

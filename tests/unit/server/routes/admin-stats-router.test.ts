@@ -53,9 +53,10 @@ const PULSE_DAY = {
 
 const PULSE: GetActivityPulseResult = {
 	now: NOW.toISOString(),
-	today: { start: "2026-10-29T00:00:00.000Z", ...PULSE_DAY },
-	yesterday: { start: "2026-10-28T00:00:00.000Z", ...PULSE_DAY },
-	byBanListToday: [{ banListName: "Edison", rankedMatches: 3, unrankedMatches: 4 }],
+	period: "day",
+	current: { start: "2026-10-29T00:00:00.000Z", end: NOW.toISOString(), ...PULSE_DAY },
+	previous: { start: "2026-10-28T00:00:00.000Z", end: "2026-10-28T12:00:00.000Z", ...PULSE_DAY },
+	byBanList: [{ banListName: "Edison", rankedMatches: 3, unrankedMatches: 4 }],
 };
 
 const HOURLY: GetHourlyActivityResult = {
@@ -164,7 +165,15 @@ describe("admin pulse route", () => {
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual(PULSE);
-		expect(pulseCalls).toEqual([{ now: NOW }]);
+		expect(pulseCalls).toEqual([{ now: NOW, period: "day" }]);
+	});
+
+	it("passes the requested period and rejects an unknown one", async () => {
+		const { app, pulseCalls } = buildApp();
+
+		expect((await app.handle(getPath("/pulse?period=month", "admin-token"))).status).toBe(200);
+		expect((await app.handle(getPath("/pulse?period=year", "admin-token"))).status).toBe(422);
+		expect(pulseCalls).toEqual([{ now: NOW, period: "month" }]);
 	});
 });
 

@@ -1,39 +1,48 @@
 import {
 	type ActivityPulseRepository,
+	type ActivityWindow,
 	type PulseCounts,
+	type PulsePeriod,
 	pulseWindows,
 	sortBanListCounts,
 } from "../domain/ActivityPulse";
 
 export interface GetActivityPulseInput {
 	now: Date;
+	period: PulsePeriod;
 }
 
-type PulseDay = { start: string } & PulseCounts;
+type PulseWindowCounts = { start: string; end: string } & PulseCounts;
 
 export interface GetActivityPulseResult {
 	now: string;
-	today: PulseDay;
-	yesterday: PulseDay;
-	byBanListToday: { banListName: string; rankedMatches: number; unrankedMatches: number }[];
+	period: PulsePeriod;
+	current: PulseWindowCounts;
+	previous: PulseWindowCounts;
+	byBanList: { banListName: string; rankedMatches: number; unrankedMatches: number }[];
 }
 
 export class GetActivityPulse {
 	constructor(private readonly repository: ActivityPulseRepository) {}
 
 	async run(input: GetActivityPulseInput): Promise<GetActivityPulseResult> {
-		const { today, yesterday } = pulseWindows(input.now);
-		const [todayCounts, yesterdayCounts, banLists] = await Promise.all([
-			this.repository.countWindow(today),
-			this.repository.countWindow(yesterday),
-			this.repository.countBanLists(today),
+		const { current, previous } = pulseWindows(input.now, input.period);
+		const [currentCounts, previousCounts, banLists] = await Promise.all([
+			this.repository.countWindow(current),
+			this.repository.countWindow(previous),
+			this.repository.countBanLists(current),
 		]);
 
 		return {
 			now: input.now.toISOString(),
-			today: { start: today.from.toISOString(), ...todayCounts },
-			yesterday: { start: yesterday.from.toISOString(), ...yesterdayCounts },
-			byBanListToday: sortBanListCounts(banLists).map((entry) => ({ ...entry })),
+			period: input.period,
+			current: { ...bounds(current), ...currentCounts },
+			previous: { ...bounds(previous), ...previousCounts },
+			byBanList: sortBanListCounts(banLists).map((entry) => ({ ...entry })),
 		};
 	}
+}
+
+function bounds(window: ActivityWindow): { start: string; end: string } {
+	return { start: window.from.toISOString(), end: window.to.toISOString() };
 }

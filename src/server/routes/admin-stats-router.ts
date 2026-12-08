@@ -11,6 +11,7 @@ import { ActivityStatsPostgresRepository } from "../../modules/activity-stats/in
 import {
 	ActivityPeriodSchema,
 	ActivityPulseSchema,
+	PulsePeriodSchema,
 	ActivityStatsSchema,
 	HourlyActivitySchema,
 } from "../../modules/activity-stats/infrastructure/ActivityStatsSchemas";
@@ -98,19 +99,20 @@ export function createAdminStatsRouter(deps: AdminStatsRouterDependencies) {
 		)
 		.get(
 			"/pulse",
-			({ bearer: token }) => {
+			({ bearer: token, query }) => {
 				deps.authorizer.requireAdmin(token);
-				return deps.getActivityPulse.run({ now: deps.clock() });
+				return deps.getActivityPulse.run({ now: deps.clock(), period: query.period ?? "day" });
 			},
 			{
+				query: t.Object({ period: t.Optional(PulsePeriodSchema) }),
 				detail: {
 					tags: ["Activity Stats"],
-					summary: "Today so far against yesterday at the same time",
+					summary: "The current day, week or month so far against the previous one",
 					description:
-						"New users, active players, ranked and unranked matches, the EvoDuel share and EvoDuel matches against WindBots, from UTC midnight until now, next to the same window of yesterday, plus today's matches per ban list.",
+						"New users, active players, ranked and unranked matches, the EvoDuel share and EvoDuel matches against WindBots, from the start of the current period until now, next to the previous period cut at the same point, plus the current period's matches per ban list. Weeks start on Monday; everything is in UTC. Defaults to day.",
 					security: [{ bearerAuth: [] }],
 					responses: {
-						200: jsonOk(ActivityPulseSchema, "Today's and yesterday's counts"),
+						200: jsonOk(ActivityPulseSchema, "Current and previous period counts"),
 						...errorResponses(401, 403),
 					},
 				},
