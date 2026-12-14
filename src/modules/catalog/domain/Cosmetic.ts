@@ -15,6 +15,8 @@ export class Cosmetic {
 		public readonly assetFiles: readonly string[] | null = null,
 		// Price in essence in the shop; null means it is not for sale.
 		public readonly essencePrice: number | null = null,
+		// When it was added to the game; null for one not stored yet.
+		public readonly createdAt: Date | null = null,
 	) {}
 
 	static create({
@@ -70,6 +72,7 @@ export class Cosmetic {
 		active: boolean;
 		assetFiles?: readonly string[] | null;
 		essencePrice?: number | null;
+		createdAt?: Date | null;
 	}): Cosmetic {
 		return new Cosmetic(
 			data.id,
@@ -80,6 +83,7 @@ export class Cosmetic {
 			data.active,
 			data.assetFiles ?? null,
 			data.essencePrice ?? null,
+			data.createdAt ?? null,
 		);
 	}
 
@@ -111,6 +115,7 @@ export class Cosmetic {
 			this.active,
 			changes.assetFiles === null ? null : [...changes.assetFiles],
 			checked.essencePrice,
+			this.createdAt,
 		);
 	}
 
@@ -129,6 +134,7 @@ export class Cosmetic {
 			this.active,
 			[...this.assetFiles, name],
 			this.essencePrice,
+			this.createdAt,
 		);
 	}
 

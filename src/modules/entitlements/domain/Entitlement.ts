@@ -13,6 +13,8 @@ export class Entitlement {
 		public readonly grantValue: string,
 		public readonly source: EntitlementSource,
 		public readonly expiresAt: Date | null,
+		// When it was granted; null for one not stored yet.
+		public readonly grantedAt: Date | null = null,
 	) {}
 
 	static create({
@@ -44,6 +46,7 @@ export class Entitlement {
 		grantValue: string;
 		source: EntitlementSource;
 		expiresAt: Date | null;
+		grantedAt?: Date | null;
 	}): Entitlement {
 		return new Entitlement(
 			data.id,
@@ -52,6 +55,7 @@ export class Entitlement {
 			data.grantValue,
 			data.source,
 			data.expiresAt,
+			data.grantedAt ?? null,
 		);
 	}
 

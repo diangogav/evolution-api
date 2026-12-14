@@ -12,6 +12,8 @@ export type ShopItemView = {
 	owned: boolean;
 	assets: Record<string, string>;
 	assetsExpiresAt: string | null;
+	/** ISO 8601: when it was added to the game, which is when it went on sale. */
+	addedAt: string | null;
 };
 
 // "owned" is decided by the gatekeeper, the same gate that decides equipping: a tier
@@ -42,6 +44,7 @@ export class GetShop {
 					owned: access.canUse(item),
 					assets: signed.assets,
 					assetsExpiresAt: signed.expiresAt,
+					addedAt: item.createdAt?.toISOString() ?? null,
 				};
 			}),
 		);

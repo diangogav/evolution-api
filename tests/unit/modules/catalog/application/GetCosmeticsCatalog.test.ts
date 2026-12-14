@@ -298,7 +298,34 @@ describe("GetCosmeticsCatalog", () => {
 					"ghost.json": "signed:emote-packs/halloween/ghost.json",
 				},
 				assetsExpiresAt: "2030-01-01T00:00:00.000Z",
+				addedAt: null,
+				obtainedAt: null,
 			},
+		]);
+	});
+
+	it("dates a granted cosmetic by its grant and the rest by when they were added", async () => {
+		const added = new Date("2026-11-01T00:00:00.000Z");
+		const granted = new Date("2026-12-10T00:00:00.000Z");
+		const dated = (base: Cosmetic) => Cosmetic.from({ ...base.toPrimitives(), createdAt: added });
+		const { gk } = gatekeeperWith([
+			Entitlement.from({
+				id: "e1",
+				userId: "user-1",
+				grantType: GrantType.COSMETIC,
+				grantValue: "mat-exclusive",
+				source: EntitlementSource.PURCHASE,
+				expiresAt: null,
+				grantedAt: granted,
+			}),
+		]);
+		const catalog = new GetCosmeticsCatalog(fakeRepo([dated(sleeve), dated(donorMat)]), signer, gk);
+
+		const result = await catalog.run({}, "user-1");
+
+		expect(result.map(({ id, addedAt, obtainedAt }) => ({ id, addedAt, obtainedAt }))).toEqual([
+			{ id: "1", addedAt: added.toISOString(), obtainedAt: added.toISOString() },
+			{ id: "mat-exclusive", addedAt: added.toISOString(), obtainedAt: granted.toISOString() },
 		]);
 	});
 });

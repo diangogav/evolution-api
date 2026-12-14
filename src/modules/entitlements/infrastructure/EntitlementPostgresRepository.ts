@@ -17,6 +17,7 @@ export class EntitlementPostgresRepository implements EntitlementRepository {
 				grantValue: row.grantValue,
 				source: row.source,
 				expiresAt: row.expiresAt,
+				grantedAt: row.createdAt,
 			}),
 		);
 	}

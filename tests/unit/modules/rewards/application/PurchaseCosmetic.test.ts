@@ -26,6 +26,7 @@ const sleeve: ShopCosmetic = {
 	essencePrice: 800,
 	assetRef: "sleeves/golden/",
 	assetFiles: ["render.jpg"],
+	createdAt: null,
 };
 
 class Fakes {

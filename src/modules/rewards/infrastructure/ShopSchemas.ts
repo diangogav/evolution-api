@@ -20,4 +20,9 @@ export const ShopItemSchema = t.Object({
 		description:
 			"ISO 8601 expiry of the signed asset URLs, or null when they are public and never expire",
 	}),
+	addedAt: t.Optional(
+		t.Union([t.String(), t.Null()], {
+			description: "ISO 8601 time it was added to the game, which is when it went on sale",
+		}),
+	),
 });

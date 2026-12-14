@@ -4,6 +4,8 @@ import type { CosmeticTier } from "./CosmeticTier";
 // Catalog reads only filter through it; entitlements implements it.
 export interface CosmeticAccess {
 	canUse(cosmetic: { id: string; tier: CosmeticTier }): boolean;
+	/** When the user was given this cosmetic; null when it comes with a tier, not a grant. */
+	grantedAt?(cosmeticId: string): Date | null;
 }
 
 export interface CosmeticAccessPolicy {

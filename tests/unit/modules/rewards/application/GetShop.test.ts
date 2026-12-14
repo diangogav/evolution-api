@@ -14,6 +14,7 @@ const items: ShopCosmetic[] = [
 		essencePrice: 800,
 		assetRef: "sleeves/a/",
 		assetFiles: ["render.jpg", "preview.jpg"],
+		createdAt: new Date("2026-12-01T00:00:00.000Z"),
 	},
 	{
 		id: "p-1",
@@ -23,6 +24,7 @@ const items: ShopCosmetic[] = [
 		essencePrice: 1500,
 		assetRef: "playmats/b/",
 		assetFiles: null,
+		createdAt: null,
 	},
 ];
 
@@ -59,6 +61,7 @@ describe("GetShop", () => {
 					"preview.jpg": "https://cdn/sleeves/a/preview.jpg?sig=1",
 				},
 				assetsExpiresAt: EXPIRES,
+				addedAt: "2026-12-01T00:00:00.000Z",
 			},
 			{
 				id: "p-1",
@@ -69,6 +72,7 @@ describe("GetShop", () => {
 				owned: false,
 				assets: { "background.webp": "https://cdn/playmats/b/background.webp?sig=1" },
 				assetsExpiresAt: EXPIRES,
+				addedAt: null,
 			},
 		]);
 	});

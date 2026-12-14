@@ -25,6 +25,7 @@ export class CosmeticPostgresRepository implements CosmeticRepository {
 				active: entity.active,
 				assetFiles: entity.assetFiles,
 				essencePrice: entity.essencePrice,
+				createdAt: entity.createdAt,
 			}),
 		);
 	}
@@ -50,6 +51,7 @@ export class CosmeticPostgresRepository implements CosmeticRepository {
 			active: entity.active,
 			assetFiles: entity.assetFiles,
 			essencePrice: entity.essencePrice,
+			createdAt: entity.createdAt,
 		});
 	}
 

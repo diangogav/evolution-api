@@ -11,6 +11,8 @@ export type ShopCosmetic = {
 	/** R2 prefix and published files, so the shop can sign previews of what it sells. */
 	assetRef: string;
 	assetFiles: string[] | null;
+	/** When it was added to the game, which is when it went on sale. */
+	createdAt: Date | null;
 };
 
 export interface ShopCatalogRepository {

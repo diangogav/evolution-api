@@ -21,6 +21,17 @@ export const CatalogCosmeticSchema = t.Object({
 	displayName: t.String(),
 	assets: signedAssets,
 	assetsExpiresAt,
+	addedAt: t.Optional(
+		t.Union([t.String(), t.Null()], {
+			description: "ISO 8601 time the cosmetic was added to the game",
+		}),
+	),
+	obtainedAt: t.Optional(
+		t.Union([t.String(), t.Null()], {
+			description:
+				"ISO 8601 time the user was given it; for one that comes with a tier, when it was added to the game",
+		}),
+	),
 });
 
 /** Response of GET /cosmetics/ and GET /me/cosmetics/: the visible catalog, unpaginated. */

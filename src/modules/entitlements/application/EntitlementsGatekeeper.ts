@@ -21,14 +21,21 @@ export class EntitlementsGatekeeper {
 				e.grantType === GrantType.TIER && e.grantValue === CosmeticTier.DONOR && e.isActiveAt(at),
 		);
 
-		const cosmeticIds = new Set(
-			granted
-				.filter((e) => e.grantType === GrantType.COSMETIC && e.isActiveAt(at))
-				.map((e) => e.grantValue),
+		const cosmeticGrants = granted.filter(
+			(e) => e.grantType === GrantType.COSMETIC && e.isActiveAt(at),
 		);
+		const cosmeticIds = new Set(cosmeticGrants.map((e) => e.grantValue));
+		// The first grant of a cosmetic is when the user got it.
+		const grantDates = new Map<string, Date>();
+		for (const grant of cosmeticGrants) {
+			if (grant.grantedAt === null) continue;
+			const known = grantDates.get(grant.grantValue);
+			if (known === undefined || grant.grantedAt < known)
+				grantDates.set(grant.grantValue, grant.grantedAt);
+		}
 
 		const tier = isDonor ? CosmeticTier.DONOR : CosmeticTier.REGISTERED;
-		return new CosmeticAccess(tier, cosmeticIds);
+		return new CosmeticAccess(tier, cosmeticIds, grantDates);
 	}
 
 	async canUse(

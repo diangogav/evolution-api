@@ -11,6 +11,10 @@ export interface CatalogCosmetic {
 	displayName: string;
 	assets: Record<string, string>;
 	assetsExpiresAt: string | null;
+	/** ISO 8601: when it was added to the game. */
+	addedAt: string | null;
+	/** ISO 8601: when the user was given it, or else when it was added to the game. */
+	obtainedAt: string | null;
 }
 
 export interface CatalogFilters {
@@ -45,6 +49,7 @@ export class GetCosmeticsCatalog {
 					cosmetic.assetRef,
 					cosmetic.assetFiles ?? undefined,
 				);
+				const addedAt = cosmetic.createdAt?.toISOString() ?? null;
 				return {
 					id: cosmetic.id,
 					type: cosmetic.type,
@@ -52,6 +57,8 @@ export class GetCosmeticsCatalog {
 					displayName: cosmetic.displayName,
 					assets: signedManifest.assets,
 					assetsExpiresAt: signedManifest.expiresAt,
+					addedAt,
+					obtainedAt: access.grantedAt?.(cosmetic.id)?.toISOString() ?? addedAt,
 				};
 			}),
 		);
