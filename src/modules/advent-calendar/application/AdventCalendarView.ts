@@ -1,4 +1,4 @@
-import { AdventCalendar, AdventDoor, AdventPrize } from "../domain/AdventCalendar";
+import { AdventCalendar, AdventDoor, AdventPrize, isDoorExtended } from "../domain/AdventCalendar";
 import {
 	canRollDie,
 	DoorProgress,
@@ -27,12 +27,13 @@ export function toDoorView(
 	door: AdventDoor,
 	today: number,
 	progress: DoorProgress | null,
+	now: Date,
 	duelLive = false,
 ): DoorView {
 	const dieRoll = progress?.dieRoll ?? null;
 	return {
 		day: door.day,
-		status: doorStatus(door.day, today, progress),
+		status: doorStatus(door.day, today, progress, isDoorExtended(door, now)),
 		botName: door.botName,
 		prize: { essence: door.prize.essence, cosmeticIds: [...door.prize.cosmeticIds] },
 		attempts: progress?.attempts ?? 0,

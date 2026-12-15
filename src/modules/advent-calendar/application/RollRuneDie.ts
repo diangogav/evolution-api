@@ -58,7 +58,7 @@ export class RollRuneDie {
 			await this.payPrize.run(input.userId, bonus, dieBonusKey(calendar.id, door.day), manager);
 
 			return {
-				door: toDoorView(calendar, door, today, progress),
+				door: toDoorView(calendar, door, today, progress, input.now),
 				roll,
 				bonus,
 				balance: await this.ledger.balanceOf(input.userId, manager),

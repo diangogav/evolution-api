@@ -12,6 +12,11 @@ export type AdventDoor = {
 	day: number;
 	botName: string;
 	prize: AdventPrize;
+	/**
+	 * ISO instant until which the door stays open to everyone after its day has passed, for
+	 * a day its bot could not be played. Absent on a normal door.
+	 */
+	openUntil?: string;
 };
 
 // A deck the event supplies. The player picks one per duel and plays it exactly as listed.
@@ -65,6 +70,11 @@ export function nextDoorAt(calendar: AdventCalendar, now: Date): Date | null {
 	const today = calendarDay(calendar, now);
 	if (today >= calendar.doors.length) return null;
 	return new Date(calendar.startsAt.getTime() + today * DAY_MS);
+}
+
+// Whether a past door is still open to every player because its day was extended.
+export function isDoorExtended(door: AdventDoor, now: Date): boolean {
+	return door.openUntil !== undefined && now.getTime() < Date.parse(door.openUntil);
 }
 
 export function doorOf(calendar: AdventCalendar, day: number): AdventDoor | null {

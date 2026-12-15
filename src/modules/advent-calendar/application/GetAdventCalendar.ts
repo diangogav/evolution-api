@@ -112,7 +112,7 @@ export class GetAdventCalendar {
 
 		const today = calendarDay(calendar, input.now);
 		const doors = calendar.doors.map((door) =>
-			toDoorView(calendar, door, today, byDay.get(door.day) ?? null, live.has(door.day)),
+			toDoorView(calendar, door, today, byDay.get(door.day) ?? null, input.now, live.has(door.day)),
 		);
 		return {
 			id: calendar.id,

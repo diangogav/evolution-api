@@ -5,6 +5,7 @@ import {
 	calendarDay,
 	doorOf,
 	isCalendarOpen,
+	isDoorExtended,
 	nextDoorAt,
 } from "../../../../../src/modules/advent-calendar/domain/AdventCalendar";
 
@@ -86,5 +87,19 @@ describe("doorOf", () => {
 		expect(doorOf(calendar(), 0)).toBeNull();
 		expect(doorOf(calendar(), 25)).toBeNull();
 		expect(doorOf(calendar(), 2.5)).toBeNull();
+	});
+});
+
+describe("isDoorExtended", () => {
+	const door = { day: 14, botName: "Sentinel14", prize: { essence: 40, cosmeticIds: [] } };
+
+	it("keeps a door open until its openUntil instant", () => {
+		const extended = { ...door, openUntil: "2026-12-17T00:00:00Z" };
+		expect(isDoorExtended(extended, new Date("2026-12-16T23:59:59Z"))).toBe(true);
+		expect(isDoorExtended(extended, new Date("2026-12-17T00:00:00Z"))).toBe(false);
+	});
+
+	it("is false for a door without openUntil", () => {
+		expect(isDoorExtended(door, new Date("2026-12-15T00:00:00Z"))).toBe(false);
 	});
 });
