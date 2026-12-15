@@ -77,6 +77,18 @@ describe("RequestDoorDuel", () => {
 		expect(result.duel?.botName).toBe("Sentinel3");
 	});
 
+	it("plays an extended past door without recovering it", async () => {
+		world.calendar = {
+			...world.calendar,
+			doors: world.calendar.doors.map((door) =>
+				door.day === 3 ? { ...door, openUntil: "2026-12-06T00:00:00Z" } : door,
+			),
+		};
+
+		const result = await request(3);
+		expect(result.duel?.botName).toBe("Sentinel3");
+	});
+
 	it("asks for recovery of the last door too once its day has passed", async () => {
 		const afterLastDay = new Date("2026-12-28T12:00:00Z");
 		await expect(request(24, "chaos", afterLastDay)).rejects.toThrow(UnprocessableError);

@@ -140,6 +140,21 @@ describe("GetAdventCalendar", () => {
 		expect(world.ledger).toHaveLength(1);
 	});
 
+	it("opens an extended past door to everyone, sent as recovered for clients that read that flag", async () => {
+		world.calendar = {
+			...world.calendar,
+			doors: world.calendar.doors.map((door) =>
+				door.day === 3 ? { ...door, openUntil: "2026-12-06T00:00:00Z" } : door,
+			),
+		};
+
+		const view = await get();
+		expect(view.doors[2]).toMatchObject({ status: "open", recovered: true });
+
+		const later = await get(new Date("2026-12-06T00:00:00Z"));
+		expect(later.doors[2]).toMatchObject({ status: "missed", recovered: false });
+	});
+
 	it("flags a door whose duel is being played", async () => {
 		world.seedDoor(TODAY, { currentReservationId: "OLD" });
 		world.record("OLD", { startedAt: NOW });

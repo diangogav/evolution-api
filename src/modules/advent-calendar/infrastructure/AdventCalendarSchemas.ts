@@ -29,7 +29,7 @@ export const DoorViewSchema = t.Object({
 		DOOR_STATUSES.map((status) => t.Literal(status)),
 		{
 			description:
-				"locked: its day has not come. open: playable (today's door or a recovered one). missed: a past day never cleared. cleared: won.",
+				"locked: its day has not come. open: playable (today's door, a recovered one, or a past door whose day was extended). missed: a past day never cleared. cleared: won.",
 		},
 	),
 	botName: t.String({ description: "WindBot guarding the door" }),

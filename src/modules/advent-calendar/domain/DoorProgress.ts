@@ -20,19 +20,30 @@ export type DoorStatus = (typeof DOOR_STATUSES)[number];
 
 /**
  * - `locked`: its day has not come.
- * - `open`: playable, because it is today's door or a past one the player recovered.
+ * - `open`: playable, because it is today's door, a past one the player recovered, or a past
+ *   one whose day was extended for everyone (`extended`).
  * - `missed`: a past day never cleared; playable again only after recovering it.
  * - `cleared`: won. Losing never changes a status, so a door can be retried freely.
  */
-export function doorStatus(day: number, today: number, progress: DoorProgress | null): DoorStatus {
+export function doorStatus(
+	day: number,
+	today: number,
+	progress: DoorProgress | null,
+	extended = false,
+): DoorStatus {
 	if (progress?.clearedAt) return "cleared";
 	if (day > today) return "locked";
-	if (day === today || progress?.recoveredAt) return "open";
+	if (day === today || extended || progress?.recoveredAt) return "open";
 	return "missed";
 }
 
-export function canRecoverDoor(day: number, today: number, progress: DoorProgress | null): boolean {
-	return doorStatus(day, today, progress) === "missed";
+export function canRecoverDoor(
+	day: number,
+	today: number,
+	progress: DoorProgress | null,
+	extended = false,
+): boolean {
+	return doorStatus(day, today, progress, extended) === "missed";
 }
 
 // What a finished duel does to its door. The reservation pointer is always cleared. A duel

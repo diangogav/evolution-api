@@ -9,7 +9,13 @@ import {
 	reservationPassword,
 } from "../../reserved-duel";
 import { TransactionRunner } from "../../rewards";
-import { calendarDay, deckOf, doorOf, isCalendarOpen } from "../domain/AdventCalendar";
+import {
+	calendarDay,
+	deckOf,
+	doorOf,
+	isCalendarOpen,
+	isDoorExtended,
+} from "../domain/AdventCalendar";
 import { AdventCatalogRepository } from "../domain/AdventCatalogRepository";
 import { AdventDuelRepository } from "../domain/AdventDuelRepository";
 import { adventDuelReservation } from "../domain/AdventReservation";
@@ -73,9 +79,9 @@ export class RequestDoorDuel {
 			const applied = await this.applyDuel.applyCurrent(locked, calendar, manager, input.now);
 			let progress = applied.progress;
 
-			const status = doorStatus(door.day, today, progress);
+			const status = doorStatus(door.day, today, progress, isDoorExtended(door, input.now));
 			if (status === "cleared") {
-				return { door: toDoorView(calendar, door, today, progress), duel: null };
+				return { door: toDoorView(calendar, door, today, progress, input.now), duel: null };
 			}
 			if (status !== "open") throw new UnprocessableError("Recover this door before playing it");
 
@@ -110,7 +116,7 @@ export class RequestDoorDuel {
 			await this.reservations.issue(reservation, RESERVATION_TTL_SECONDS);
 
 			return {
-				door: toDoorView(calendar, door, today, progress),
+				door: toDoorView(calendar, door, today, progress, input.now),
 				duel: {
 					reservationId,
 					password: reservationPassword(reservationId),

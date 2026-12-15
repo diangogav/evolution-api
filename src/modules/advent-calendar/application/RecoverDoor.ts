@@ -3,7 +3,13 @@ import { NotFoundError } from "../../../shared/errors/NotFoundError";
 import { PaymentRequiredError } from "../../../shared/errors/PaymentRequiredError";
 import { UnprocessableError } from "../../../shared/errors/UnprocessableError";
 import { essenceLedgerEntry, EssenceLedgerRepository, TransactionRunner } from "../../rewards";
-import { calendarDay, doorOf, isCalendarOpen, recoveryKey } from "../domain/AdventCalendar";
+import {
+	calendarDay,
+	doorOf,
+	isCalendarOpen,
+	isDoorExtended,
+	recoveryKey,
+} from "../domain/AdventCalendar";
 import { AdventCatalogRepository } from "../domain/AdventCatalogRepository";
 import { canRecoverDoor } from "../domain/DoorProgress";
 import { DoorProgressRepository } from "../domain/DoorProgressRepository";
@@ -44,7 +50,7 @@ export class RecoverDoor {
 			const applied = await this.applyDuel.applyCurrent(locked, calendar, manager, input.now);
 			// A duel still being played may yet clear the door; charging now could bill a win.
 			if (applied.duelLive) throw new ConflictError("A duel is in progress for this door");
-			if (!canRecoverDoor(door.day, today, applied.progress)) {
+			if (!canRecoverDoor(door.day, today, applied.progress, isDoorExtended(door, input.now))) {
 				throw new ConflictError("Only a missed door can be recovered");
 			}
 
@@ -64,7 +70,7 @@ export class RecoverDoor {
 			const progress = { ...applied.progress, recoveredAt: input.now };
 			await this.doors.save(progress, input.now, manager);
 			return {
-				door: toDoorView(calendar, door, today, progress),
+				door: toDoorView(calendar, door, today, progress, input.now),
 				balance: await this.ledger.balanceOf(input.userId, manager),
 			};
 		});

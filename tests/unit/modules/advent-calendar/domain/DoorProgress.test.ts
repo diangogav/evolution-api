@@ -58,6 +58,22 @@ describe("canRecoverDoor", () => {
 		expect(canRecoverDoor(3, 5, progress({ recoveredAt: NOW }))).toBe(false);
 		expect(canRecoverDoor(3, 5, progress({ clearedAt: NOW }))).toBe(false);
 	});
+
+	it("refuses an extended door, which is open without paying", () => {
+		expect(canRecoverDoor(3, 5, null, true)).toBe(false);
+	});
+});
+
+describe("doorStatus on an extended door", () => {
+	it("opens a past door to everyone", () => {
+		expect(doorStatus(3, 5, null, true)).toBe("open");
+		expect(doorStatus(3, 5, progress({ attempts: 1 }), true)).toBe("open");
+	});
+
+	it("keeps a cleared door cleared and a future door locked", () => {
+		expect(doorStatus(3, 5, progress({ clearedAt: NOW }), true)).toBe("cleared");
+		expect(doorStatus(6, 5, null, true)).toBe("locked");
+	});
 });
 
 describe("applyDuelToDoor", () => {
