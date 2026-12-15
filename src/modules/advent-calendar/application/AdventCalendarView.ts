@@ -31,14 +31,17 @@ export function toDoorView(
 	duelLive = false,
 ): DoorView {
 	const dieRoll = progress?.dieRoll ?? null;
+	const extended = isDoorExtended(door, now);
 	return {
 		day: door.day,
-		status: doorStatus(door.day, today, progress, isDoorExtended(door, now)),
+		status: doorStatus(door.day, today, progress, extended),
 		botName: door.botName,
 		prize: { essence: door.prize.essence, cosmeticIds: [...door.prize.cosmeticIds] },
 		attempts: progress?.attempts ?? 0,
 		firstTry: progress !== null && wonFirstTry(progress),
-		recovered: Boolean(progress?.recoveredAt),
+		// Clients rebuild a past door's status from this flag, so an extended door reports
+		// itself recovered to open there too.
+		recovered: Boolean(progress?.recoveredAt) || (extended && door.day < today),
 		dieRoll,
 		dieBonus: dieRoll === null ? null : dieBonus(calendar.die, dieRoll),
 		canRoll: canRollDie(progress),

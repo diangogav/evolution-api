@@ -57,6 +57,17 @@ describe("RecoverDoor", () => {
 		expect(world.door(3)?.recoveredAt ?? null).toBeNull();
 	});
 
+	it("does not charge for an extended door, which is already open", async () => {
+		world.calendar = {
+			...world.calendar,
+			doors: world.calendar.doors.map((door) =>
+				door.day === 3 ? { ...door, openUntil: "2026-12-06T00:00:00Z" } : door,
+			),
+		};
+
+		await expect(recover(3)).rejects.toThrow(ConflictError);
+	});
+
 	it("answers 409 for a door that is not missed", async () => {
 		world.credit(500);
 		world.seedDoor(2, { clearedAt: NOW, attempts: 1 });
