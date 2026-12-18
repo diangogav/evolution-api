@@ -51,6 +51,10 @@ const TAGS = [
 		name: "Rewards",
 		description: "Daily and weekly missions, the essence they pay and the shop that spends it",
 	},
+	{
+		name: "Donations",
+		description: "Donor codes and the Ko-fi webhook that turns a donation into donor rewards",
+	},
 	{ name: "User Bans", description: "Ban, unban and ban history of players (admin only)" },
 	{
 		name: "Match Moderation",
@@ -95,7 +99,7 @@ const TAG_GROUPS = [
 	{ name: "Decks", tags: ["Community Decks", "My Decks"] },
 	{ name: "Play", tags: ["Lightning"] },
 	{ name: "Cosmetics", tags: ["Cosmetics"] },
-	{ name: "Rewards", tags: ["Rewards"] },
+	{ name: "Rewards", tags: ["Rewards", "Donations"] },
 	{
 		name: "Administration",
 		tags: [
