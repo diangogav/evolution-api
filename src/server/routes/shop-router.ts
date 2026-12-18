@@ -71,19 +71,31 @@ const shopItemExample = {
 export const shopRouter = new Elysia({ prefix: "/shop" }).guard({}, (app) =>
 	app
 		.use(requireUser)
-		.get("/", ({ userId }) => getShop.run(userId), {
-			detail: {
-				tags: ["Rewards"],
-				summary: "List the shop",
-				description:
-					"Active cosmetics that can be bought with essence, with their price and whether the authenticated user can already use them, and signed URLs of their files for previews.",
-				security: [{ bearerAuth: [] }],
-				responses: {
-					200: jsonOk(t.Array(ShopItemSchema), "Shop items", [shopItemExample]),
-					...errorResponses(401, 403),
+		.get(
+			"/",
+			({ userId, query }) => getShop.run(userId, { withDonorOnly: query.withDonorOnly === "true" }),
+			{
+				query: t.Object({
+					withDonorOnly: t.Optional(
+						t.String({
+							description:
+								'"true" also lists the active DONOR cosmetics without a price (price null): what donating unlocks',
+						}),
+					),
+				}),
+				detail: {
+					tags: ["Rewards"],
+					summary: "List the shop",
+					description:
+						"Active cosmetics that can be bought with essence, with their price and whether the authenticated user can already use them, and signed URLs of their files for previews.",
+					security: [{ bearerAuth: [] }],
+					responses: {
+						200: jsonOk(t.Array(ShopItemSchema), "Shop items", [shopItemExample]),
+						...errorResponses(401, 403),
+					},
 				},
 			},
-		})
+		)
 		.post(
 			"/:cosmeticId/purchase",
 			async ({ userId, params }) =>

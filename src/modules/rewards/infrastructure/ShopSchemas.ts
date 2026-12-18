@@ -11,7 +11,10 @@ export const ShopItemSchema = t.Object({
 	type: t.Enum(CosmeticType),
 	tier: t.Enum(CosmeticTier),
 	displayName: t.String(),
-	price: t.Integer({ description: "Price in essence" }),
+	price: t.Union([t.Integer(), t.Null()], {
+		description:
+			"Price in essence; null only with withDonorOnly, for a DONOR piece shown but not sold",
+	}),
 	owned: t.Boolean({ description: "True when the user can already use it (tier or grant)" }),
 	assets: t.Record(t.String(), t.String(), {
 		description: "Signed URLs of the cosmetic's files, keyed by file name, for shop previews",

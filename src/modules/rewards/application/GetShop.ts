@@ -8,7 +8,8 @@ export type ShopItemView = {
 	type: CosmeticType;
 	tier: CosmeticTier;
 	displayName: string;
-	price: number;
+	/** Null for a DONOR piece that is shown but not sold: donating unlocks it. */
+	price: number | null;
 	owned: boolean;
 	assets: Record<string, string>;
 	assetsExpiresAt: string | null;
@@ -27,9 +28,10 @@ export class GetShop {
 		private readonly signer: Pick<AssetUrlSigner, "signManifest">,
 	) {}
 
-	async run(userId: string): Promise<ShopItemView[]> {
+	// `withDonorOnly`: clients that know a null price also get the DONOR pieces not for sale.
+	async run(userId: string, options: { withDonorOnly?: boolean } = {}): Promise<ShopItemView[]> {
 		const [items, access] = await Promise.all([
-			this.shop.findPurchasable(),
+			options.withDonorOnly ? this.shop.findPurchasableAndDonorOnly() : this.shop.findPurchasable(),
 			this.gatekeeper.accessFor(userId),
 		]);
 		return Promise.all(

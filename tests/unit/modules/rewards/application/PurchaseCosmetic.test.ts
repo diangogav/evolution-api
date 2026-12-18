@@ -38,6 +38,7 @@ class Fakes {
 
 	readonly shop: ShopCatalogRepository = {
 		findPurchasable: async () => [sleeve],
+		findPurchasableAndDonorOnly: async () => [],
 		findPurchasableById: async (id) => (id === sleeve.id ? sleeve : null),
 	};
 	readonly ledgerRepository: EssenceLedgerRepository = {
