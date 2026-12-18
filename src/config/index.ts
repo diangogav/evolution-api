@@ -137,6 +137,10 @@ export const config = {
 	},
 	cosmeticsPublicBaseUrl: parseCosmeticsPublicBaseUrl(process.env.COSMETICS_PUBLIC_BASE_URL),
 	season: Number(ensureEnvVariable(process.env.SEASON as string, "SEASON")),
+	// Ko-fi's webhook verification token; empty turns the Ko-fi webhook off.
+	kofi: {
+		verificationToken: process.env.KOFI_VERIFICATION_TOKEN?.trim() ?? "",
+	},
 	rewardsWorker: {
 		enabled: process.env.REWARDS_WORKER_ENABLED === "true",
 		intervalMs: Number(process.env.REWARDS_WORKER_INTERVAL_MS ?? 3000),

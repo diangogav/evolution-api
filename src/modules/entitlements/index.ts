@@ -2,5 +2,6 @@
 // its folders; see the module boundaries section of docs/architecture.md.
 
 export { EntitlementsGatekeeper } from "./application/EntitlementsGatekeeper";
+export { ExtendDonorTier } from "./application/ExtendDonorTier";
 export { GrantCosmeticToUser } from "./application/GrantCosmeticToUser";
 export { EntitlementSource } from "./domain/EntitlementSource";

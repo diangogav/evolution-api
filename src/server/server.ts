@@ -33,6 +33,7 @@ import { meDecksRouter } from "./routes/me-decks-router";
 import { meFormatsRouter } from "./routes/me-formats-router";
 import { meSessionsRouter } from "./routes/me-sessions-router";
 import { missionsRouter } from "./routes/missions-router";
+import { donationsRouter } from "./routes/donations-router";
 import { essenceRouter, shopRouter } from "./routes/shop-router";
 import { publicEmoteBarRouter } from "./routes/public-emote-bar-router";
 import { publicAvatarsRouter } from "./routes/public-avatars-router";
@@ -145,6 +146,7 @@ export function mountApiV1Routes(app: Elysia) {
 			.use(adminInsightsRouter)
 			.use(adminEventsRouter)
 			.use(missionsRouter)
+			.use(donationsRouter)
 			.use(essenceRouter)
 			.use(shopRouter)
 			.use(eventsRouter)
