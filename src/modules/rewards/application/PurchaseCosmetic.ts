@@ -25,7 +25,11 @@ export class PurchaseCosmetic {
 
 	async run(input: PurchaseCosmeticInput): Promise<{ balance: number }> {
 		const cosmetic = await this.shop.findPurchasableById(input.cosmeticId);
-		if (!cosmetic) throw new NotFoundError(`Cosmetic "${input.cosmeticId}" is not for sale`);
+		// A piece without a price (a DONOR one only shown in the shop) is never sold.
+		if (!cosmetic || cosmetic.essencePrice === null) {
+			throw new NotFoundError(`Cosmetic "${input.cosmeticId}" is not for sale`);
+		}
+		const price = cosmetic.essencePrice;
 
 		if (await this.gatekeeper.canUse(input.userId, cosmetic)) {
 			throw new ConflictError("Cosmetic already owned");
@@ -35,14 +39,14 @@ export class PurchaseCosmetic {
 			await this.ledger.lockUser(input.userId, manager);
 
 			const current = await this.ledger.balanceOf(input.userId, manager);
-			if (current < cosmetic.essencePrice) throw new PaymentRequiredError("Insufficient essence");
+			if (current < price) throw new PaymentRequiredError("Insufficient essence");
 
 			const debited = await this.ledger.append(
 				essenceLedgerEntry({
 					userId: input.userId,
 					kind: "purchase",
 					referenceKey: cosmetic.id,
-					delta: -cosmetic.essencePrice,
+					delta: -price,
 				}),
 				manager,
 			);

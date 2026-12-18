@@ -25,6 +25,13 @@ describe("ShopCatalogPostgresRepository", () => {
 		expect(sql).toContain('essence_price AS "essencePrice"');
 	});
 
+	it("findPurchasableAndDonorOnly adds the active DONOR cosmetics without a price", async () => {
+		await repository.findPurchasableAndDonorOnly();
+
+		const [sql] = querySpy.mock.calls[0] as [string];
+		expect(sql).toContain("active = true AND (essence_price IS NOT NULL OR tier = 'DONOR')");
+	});
+
 	it("findPurchasableById applies the same filter and returns null when absent", async () => {
 		expect(await repository.findPurchasableById("c-1")).toBeNull();
 		const [sql, params] = querySpy.mock.calls[0] as [string, unknown[]];

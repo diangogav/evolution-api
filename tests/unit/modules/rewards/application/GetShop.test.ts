@@ -41,7 +41,11 @@ const signer = {
 describe("GetShop", () => {
 	it("lists purchasable cosmetics with their price and signed previews, marking the ones the user can already use", async () => {
 		const useCase = new GetShop(
-			{ findPurchasable: async () => items, findPurchasableById: async () => null },
+			{
+				findPurchasable: async () => items,
+				findPurchasableAndDonorOnly: async () => [],
+				findPurchasableById: async () => null,
+			},
 			{ accessFor: async () => ({ canUse: (c: { id: string }) => c.id === "s-1" }) } as never,
 			signer,
 		);
@@ -75,5 +79,34 @@ describe("GetShop", () => {
 				addedAt: null,
 			},
 		]);
+	});
+
+	it("adds the DONOR pieces without a price, with a null price, only when asked", async () => {
+		const donorOnly: ShopCosmetic = {
+			id: "a-1",
+			type: CosmeticType.AVATAR,
+			tier: CosmeticTier.DONOR,
+			displayName: "Thor",
+			essencePrice: null,
+			assetRef: "avatars/thor/",
+			assetFiles: ["render.jpg", "rig.json", "rig.webp"],
+			createdAt: null,
+		};
+		const useCase = new GetShop(
+			{
+				findPurchasable: async () => items,
+				findPurchasableAndDonorOnly: async () => [...items, donorOnly],
+				findPurchasableById: async () => null,
+			},
+			{ accessFor: async () => ({ canUse: () => false }) } as never,
+			signer,
+		);
+
+		expect((await useCase.run("user-1")).map((item) => item.id)).toEqual(["s-1", "p-1"]);
+		const withDonorOnly = await useCase.run("user-1", { withDonorOnly: true });
+		expect(withDonorOnly.find((item) => item.id === "a-1")).toMatchObject({
+			price: null,
+			tier: CosmeticTier.DONOR,
+		});
 	});
 });
