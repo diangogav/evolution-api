@@ -13,7 +13,6 @@ import { RewardsProjectionRepository } from "../../../../../src/modules/rewards/
 import { TransactionRunner } from "../../../../../src/modules/rewards/domain/TransactionRunner";
 import { selectDailyMissions } from "../../../../../src/modules/rewards/domain/selectDailyMissions";
 import { EntitlementSource } from "../../../../../src/modules/entitlements/domain/EntitlementSource";
-import { ConflictError } from "../../../../../src/shared/errors/ConflictError";
 import { NotFoundError } from "../../../../../src/shared/errors/NotFoundError";
 import { UnprocessableError } from "../../../../../src/shared/errors/UnprocessableError";
 
@@ -140,15 +139,15 @@ describe("ClaimMission", () => {
 		expect(fakes.events).toEqual([`lock:${today}`, "insert"]);
 	});
 
-	it("rejects a second claim of the same mission and period with 409", async () => {
+	it("answers the balance without paying again for a mission already paid", async () => {
 		const fakes = new Fakes();
 		const target = todays[0];
 		fakes.completed.add(`${target.id}|${today}`);
 		await fakes.useCase().run({ userId: "user-1", code: target.code, now });
 
-		const second = fakes.useCase().run({ userId: "user-1", code: target.code, now });
+		const second = await fakes.useCase().run({ userId: "user-1", code: target.code, now });
 
-		await expect(second).rejects.toThrow(new ConflictError("Mission already claimed"));
+		expect(second).toEqual({ balance: 20, reward: essence20, dailyBonus: 0 });
 		expect(fakes.ledger).toHaveLength(1);
 	});
 

@@ -5,6 +5,7 @@ import { evaluateMatch, RewardState } from "../domain/evaluateMatch";
 import { MatchSource, SourcedMatchFacts } from "../domain/MatchSource";
 import { Mission } from "../domain/Mission";
 import { MissionCatalogRepository } from "../domain/MissionCatalogRepository";
+import { MissionPayout } from "./MissionPayout";
 import { periodKey } from "../domain/MissionPeriod";
 import { RewardsProjectionRepository } from "../domain/RewardsProjectionRepository";
 import { RewardsUnitOfWork } from "../domain/RewardsUnitOfWork";
@@ -32,7 +33,8 @@ export type TickResult = {
 
 // One pass of the rewards worker: for every match source, drain one batch past its cursor,
 // feed each match through the pure engine against the user's stored state, and persist
-// progress, state and cursor in a single transaction. Facts are applied in source order
+// progress, state and cursor in a single transaction. With a payout, an essence mission
+// pays in that same transaction the moment its progress turns completed. Facts are applied in source order
 // per user, so streaks and "previous format" are exact. Achievements carry no cursor:
 // each tick credits a batch of the unlocks the ledger does not have yet.
 export class ProcessRewardsTick {
@@ -47,6 +49,7 @@ export class ProcessRewardsTick {
 			ledger: NO_LEDGER,
 			windowMs: 0,
 		},
+		private readonly payout: MissionPayout | null = null,
 	) {}
 
 	async run(now: Date): Promise<TickResult> {
@@ -132,6 +135,9 @@ export class ProcessRewardsTick {
 		]);
 
 		const byMissionId = new Map(rows.map((row) => [row.missionId, row.value]));
+		const completedBefore = new Set(
+			rows.filter((row) => row.completed).map((row) => `${row.missionId}|${row.periodKey}`),
+		);
 		const state: RewardState = {
 			progress: Object.fromEntries(applicable.map((m) => [m.code, byMissionId.get(m.id) ?? 0])),
 			lastFormat: userState.lastFormat,
@@ -156,6 +162,19 @@ export class ProcessRewardsTick {
 			{ lastFormat: result.state.lastFormat, rankedStreak: result.state.rankedStreak },
 			manager,
 		);
+
+		if (!this.payout) return;
+		const byCode = new Map(applicable.map((m) => [m.code, m]));
+		const dailyIds = applicable.filter((m) => m.period === "daily").map((m) => m.id);
+		for (const progress of result.progress) {
+			const mission = byCode.get(progress.missionCode);
+			if (!mission || mission.reward.type !== "essence" || !progress.completed) continue;
+			if (completedBefore.has(`${mission.id}|${progress.periodKey}`)) continue;
+			await this.payout.pay(
+				{ userId: facts.userId, mission, periodKey: progress.periodKey, dailyIds },
+				manager,
+			);
+		}
 	}
 }
 
