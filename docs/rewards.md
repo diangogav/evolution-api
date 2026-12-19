@@ -8,8 +8,8 @@ Essence is never stored as a number. It is the sum of a user's rows in `essence_
 
 | Kind | Reference key | Delta | Written by |
 | --- | --- | --- | --- |
-| `mission` | `<mission_code>:<period_key>` | the mission's reward amount | claim endpoint |
-| `daily_bonus` | `<day key>` | 30, once all three daily missions of a day are claimed | claim endpoint |
+| `mission` | `<mission_code>:<period_key>` | the mission's reward amount | rewards worker on completion, or the claim endpoint |
+| `daily_bonus` | `<day key>` | 30, once all three daily missions of a day are paid | rewards worker or claim endpoint |
 | `achievement` | `user_achievements.id` | the achievement's `essence_reward` | worker; lightning completion for the `LIGHTNING_*` rows it writes |
 | `purchase` | `cosmetics.id` | minus the cosmetic's `essence_price` | shop endpoint |
 | `adjustment` | free text | any | manual repairs |
@@ -26,7 +26,7 @@ Missions are tracked per **period key**, computed in UTC so every player resets 
 - daily: the calendar day, `YYYY-MM-DD`;
 - weekly: the ISO 8601 week, `YYYY-Www` (weeks start on Monday).
 
-Only the current period can be claimed. A day that ends with completed but unclaimed missions pays nothing. Code: `src/modules/rewards/domain/MissionPeriod.ts`.
+The rewards worker pays an essence mission in the same transaction that marks it completed, so players on any client earn it without claiming. Only the current period can be claimed: claiming is for cosmetic rewards and for a completion the worker has not reached yet. A day that ends with a completed, unpaid mission pays nothing. Code: `src/modules/rewards/domain/MissionPeriod.ts`.
 
 ## Missions
 
@@ -39,7 +39,7 @@ The catalog is data: table `mission_catalog`, seeded by migration and editable w
 
 **Wins against guests do not count.** Play metrics count any match. Win metrics count only when every opponent has a user id, so a player cannot farm wins against an anonymous second window.
 
-`GET /me/missions?period=daily|weekly` returns the current period's missions with progress, claim state, the period's end in `resetsAt` (ISO 8601, so clients show the countdown without re-deriving the UTC reset rule) and the rule `metric` (clients pick the mission icon from it), localized from `Accept-Language` (`es` or `en`, default `en`). `POST /me/missions/:code/claim` pays once per period and returns `{ balance, reward, dailyBonus }`; the third daily claim of a day also pays the daily bonus and reports it in `dailyBonus` (0 on every other claim), so clients never infer it from balance differences.
+`GET /me/missions?period=daily|weekly` returns the current period's missions with progress, claim state, the period's end in `resetsAt` (ISO 8601, so clients show the countdown without re-deriving the UTC reset rule) and the rule `metric` (clients pick the mission icon from it), localized from `Accept-Language` (`es` or `en`, default `en`). `POST /me/missions/:code/claim` pays once per period and returns `{ balance, reward, dailyBonus }` (a mission the worker already paid answers the balance with `dailyBonus: 0`); the third daily claim of a day also pays the daily bonus and reports it in `dailyBonus` (0 on every other claim), so clients never infer it from balance differences.
 
 ### Adding a mission
 
@@ -110,7 +110,7 @@ Reprocessing recomputes `mission_progress` values from the stored state, so run 
 | `essence_ledger` | every essence movement |
 | `mission_catalog` | the missions |
 | `mission_progress` | value and `completed_at` per user, mission and period (written by the worker) |
-| `mission_claims` | one row per claimed mission, user and period (written by the claim endpoint) |
+| `mission_claims` | one row per paid mission, user and period (written by the rewards worker or the claim endpoint) |
 | `user_reward_state` | last format played and live ranked streak per user |
 | `rewards_cursor` | how far each match source was drained |
 | `cosmetics.essence_price` | shop price |

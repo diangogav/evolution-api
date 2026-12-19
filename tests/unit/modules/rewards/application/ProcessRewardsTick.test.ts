@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
+import { MissionPayout } from "../../../../../src/modules/rewards/application/MissionPayout";
 import { ProcessRewardsTick } from "../../../../../src/modules/rewards/application/ProcessRewardsTick";
+import { MissionClaimRepository } from "../../../../../src/modules/rewards/domain/MissionClaimRepository";
 import { QueryableManager } from "../../../../../src/modules/rewards/domain/EssenceLedgerRepository";
 import {
 	MatchSource,
@@ -412,6 +414,116 @@ describe("ProcessRewardsTick", () => {
 
 			expect(result.processed.user_achievements).toBe(1);
 			expect(ledger.entries).toHaveLength(1);
+		});
+	});
+
+	describe("mission payout", () => {
+		class FakeClaims implements MissionClaimRepository {
+			rows = new Set<string>();
+			async lockUserPeriod(): Promise<void> {
+				return undefined;
+			}
+			async findClaimedMissionIds(
+				userId: string,
+				ids: string[],
+				periodKey: string,
+			): Promise<string[]> {
+				return ids.filter((id) => this.rows.has(`${userId}|${id}|${periodKey}`));
+			}
+			async insert(userId: string, missionId: string, periodKey: string) {
+				const key = `${userId}|${missionId}|${periodKey}`;
+				if (this.rows.has(key)) return "skipped" as const;
+				this.rows.add(key);
+				return "inserted" as const;
+			}
+			async countClaims(userId: string, ids: string[], periodKey: string): Promise<number> {
+				return (await this.findClaimedMissionIds(userId, ids, periodKey)).length;
+			}
+		}
+
+		function paying(missions: Mission[], rows: SourcedMatchFacts[]) {
+			const projection = new FakeProjection();
+			const ledger = new FakeLedger();
+			const claims = new FakeClaims();
+			const useCase = new ProcessRewardsTick(
+				[new FakeSource(rows)],
+				projection,
+				{ findActive: async () => missions },
+				new FakeUnitOfWork(),
+				{ batchSize: 100, lagMs: 0 },
+				undefined,
+				new MissionPayout(claims, ledger),
+			);
+			return { projection, ledger, claims, useCase };
+		}
+
+		const playOne = (code: string, period: Mission["period"] = "daily", amount = 20): Mission => ({
+			...mission(code, { metric: "duelsPlayed", target: 1 }, period),
+			reward: { type: "essence", amount },
+		});
+		const later = facts({
+			sourceId: "row-2",
+			gameId: "game-2",
+			createdAt: "2026-10-23 11:00:05.000456",
+			date: new Date("2026-10-23T11:00:00Z"),
+		});
+
+		it("pays each mission once, when it completes, and never again on later matches", async () => {
+			const { ledger, claims, useCase } = paying(catalog, [facts(), later]);
+
+			await useCase.run(new Date("2026-10-23T12:00:00Z"));
+
+			const paid = ledger.entries.filter((entry) => entry.kind === "mission");
+			expect(paid.length).toBeGreaterThan(0);
+			expect(new Set(paid.map((entry) => entry.referenceKey)).size).toBe(paid.length);
+			expect(paid.every((entry) => entry.referenceKey.endsWith(":2026-10-23"))).toBe(true);
+			expect(claims.rows.size).toBe(paid.length);
+		});
+
+		it("pays the daily bonus with the last of the day's dailies", async () => {
+			const dailies = [playOne("a"), playOne("b"), playOne("c")];
+			const { ledger, useCase } = paying(dailies, [facts()]);
+
+			await useCase.run(new Date("2026-10-23T12:00:00Z"));
+
+			expect(ledger.entries.map((entry) => [entry.kind, entry.referenceKey, entry.delta])).toEqual([
+				["mission", "a:2026-10-23", 20],
+				["mission", "b:2026-10-23", 20],
+				["mission", "c:2026-10-23", 20],
+				["daily_bonus", "2026-10-23", 30],
+			]);
+		});
+
+		it("pays a weekly mission its own amount, keyed by the week", async () => {
+			const { ledger, useCase } = paying([playOne("weekly_one", "weekly", 100)], [facts()]);
+
+			await useCase.run(new Date("2026-10-23T12:00:00Z"));
+
+			expect(ledger.entries).toEqual([
+				{ userId: "user-1", kind: "mission", referenceKey: "weekly_one:2026-W43", delta: 100 },
+			]);
+		});
+
+		it("writes nothing for a mission the player already claimed", async () => {
+			const { ledger, claims, useCase } = paying([playOne("weekly_one", "weekly", 100)], [facts()]);
+			claims.rows.add("user-1|id-weekly_one|2026-W43");
+
+			await useCase.run(new Date("2026-10-23T12:00:00Z"));
+
+			expect(ledger.entries).toEqual([]);
+		});
+
+		it("leaves a cosmetic reward to the claim", async () => {
+			const sleeve: Mission = {
+				...playOne("weekly_sleeve", "weekly"),
+				reward: { type: "cosmetic", cosmeticId: "sleeve-1" },
+			};
+			const { ledger, claims, useCase } = paying([sleeve], [facts()]);
+
+			await useCase.run(new Date("2026-10-23T12:00:00Z"));
+
+			expect(ledger.entries).toEqual([]);
+			expect(claims.rows.size).toBe(0);
 		});
 	});
 });

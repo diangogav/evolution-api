@@ -97,7 +97,7 @@ export const missionsRouter = new Elysia({ prefix: "/me/missions" }).guard({}, (
 					tags: ["Rewards"],
 					summary: "Claim a completed mission",
 					description:
-						"Pays the mission's reward once for the current period: essence is credited to the balance, a cosmetic is granted as an entitlement. Completing the third daily mission of the day also credits the daily bonus.",
+						"Pays the mission's reward once for the current period: essence is credited to the balance, a cosmetic is granted as an entitlement. Completing the third daily mission of the day also credits the daily bonus. The rewards worker already pays essence missions when they complete; claiming one that is paid answers the balance and pays nothing again.",
 					security: [{ bearerAuth: [] }],
 					responses: {
 						200: jsonOk(ClaimResultSchema, "Reward applied", {
@@ -105,7 +105,7 @@ export const missionsRouter = new Elysia({ prefix: "/me/missions" }).guard({}, (
 							reward: { type: "essence", amount: 20 },
 							dailyBonus: 0,
 						}),
-						...errorResponses(401, 403, 404, 409),
+						...errorResponses(401, 403, 404),
 						422: {
 							description: "Mission not completed",
 							content: { "text/plain": { schema: ErrorSchema } },

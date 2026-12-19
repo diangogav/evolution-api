@@ -1,40 +1,42 @@
-import { ConflictError } from "../../../shared/errors/ConflictError";
 import { NotFoundError } from "../../../shared/errors/NotFoundError";
 import { UnprocessableError } from "../../../shared/errors/UnprocessableError";
 import { EntitlementSource, GrantCosmeticToUser } from "../../entitlements";
-import { essenceLedgerEntry } from "../domain/EssenceLedgerEntry";
-import { EssenceLedgerRepository, QueryableManager } from "../domain/EssenceLedgerRepository";
+import { EssenceLedgerRepository } from "../domain/EssenceLedgerRepository";
 import { Mission, MissionReward } from "../domain/Mission";
 import { MissionCatalogRepository } from "../domain/MissionCatalogRepository";
 import { MissionClaimRepository } from "../domain/MissionClaimRepository";
 import { RewardsProjectionRepository } from "../domain/RewardsProjectionRepository";
 import { TransactionRunner } from "../domain/TransactionRunner";
 import { currentMissions } from "../domain/currentMissions";
-import { DAILY_MISSIONS_PER_DAY } from "../domain/selectDailyMissions";
+import { MissionPayout } from "./MissionPayout";
 
-export const DAILY_BONUS_ESSENCE = 30;
+export { DAILY_BONUS_ESSENCE } from "./MissionPayout";
 
 export type ClaimMissionInput = { userId: string; code: string; now: Date };
 export type ClaimMissionResult = {
 	balance: number;
 	reward: MissionReward;
-	/** Essence credited on top of the reward because this claim completed the day; 0 otherwise. */
+	/** Essence credited on top of the reward because this claim completed the day; 0 otherwise, also when the mission was already paid. */
 	dailyBonus: number;
 };
 
-// Only the current period can be claimed; a day that ended with completed but
-// unclaimed missions pays nothing. A cosmetic reward is granted before the claim row is
-// written: the grant is idempotent, so a lost race leaves the entitlement in place and
-// the claim conflict is still reported.
+// Only the current period can be claimed. The rewards worker pays an essence mission as
+// soon as it completes, so a claim mostly finds it paid and answers the balance: claiming
+// stays for cosmetic rewards and for a completion the worker has not reached yet. A
+// cosmetic reward is granted before the claim row is written: the grant is idempotent.
 export class ClaimMission {
+	private readonly payout: MissionPayout;
+
 	constructor(
 		private readonly catalog: MissionCatalogRepository,
 		private readonly projection: RewardsProjectionRepository,
-		private readonly claims: MissionClaimRepository,
+		claims: MissionClaimRepository,
 		private readonly ledger: EssenceLedgerRepository,
 		private readonly grantCosmetic: Pick<GrantCosmeticToUser, "runForUserId">,
 		private readonly transactions: TransactionRunner,
-	) {}
+	) {
+		this.payout = new MissionPayout(claims, ledger);
+	}
 
 	async run(input: ClaimMissionInput): Promise<ClaimMissionResult> {
 		const catalog = await this.catalog.findActive();
@@ -56,57 +58,14 @@ export class ClaimMission {
 		}
 
 		const { balance, dailyBonus } = await this.transactions.run(async (manager) => {
-			await this.claims.lockUserPeriod(input.userId, periodKey, manager);
-			const inserted = await this.claims.insert(input.userId, mission.id, periodKey, manager);
-			if (inserted === "skipped") throw new ConflictError("Mission already claimed");
-
-			await this.payEssence(input.userId, mission, periodKey, manager);
-			const dailyBonus =
-				mission.period === "daily"
-					? await this.payDailyBonus(input.userId, dailyIds, periodKey, manager)
-					: 0;
+			const { dailyBonus } = await this.payout.pay(
+				{ userId: input.userId, mission, periodKey, dailyIds },
+				manager,
+			);
 			return { balance: await this.ledger.balanceOf(input.userId, manager), dailyBonus };
 		});
 
 		return { balance, reward: mission.reward, dailyBonus };
-	}
-
-	private async payEssence(
-		userId: string,
-		mission: Mission,
-		periodKey: string,
-		manager: QueryableManager,
-	): Promise<void> {
-		if (mission.reward.type !== "essence") return;
-		await this.ledger.append(
-			essenceLedgerEntry({
-				userId,
-				kind: "mission",
-				referenceKey: `${mission.code}:${periodKey}`,
-				delta: mission.reward.amount,
-			}),
-			manager,
-		);
-	}
-
-	private async payDailyBonus(
-		userId: string,
-		dailyIds: string[],
-		periodKey: string,
-		manager: QueryableManager,
-	): Promise<number> {
-		const claimed = await this.claims.countClaims(userId, dailyIds, periodKey, manager);
-		if (claimed < DAILY_MISSIONS_PER_DAY) return 0;
-		const appended = await this.ledger.append(
-			essenceLedgerEntry({
-				userId,
-				kind: "daily_bonus",
-				referenceKey: periodKey,
-				delta: DAILY_BONUS_ESSENCE,
-			}),
-			manager,
-		);
-		return appended === "inserted" ? DAILY_BONUS_ESSENCE : 0;
 	}
 }
 
