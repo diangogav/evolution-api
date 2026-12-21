@@ -3,5 +3,6 @@
 
 export { EntitlementsGatekeeper } from "./application/EntitlementsGatekeeper";
 export { ExtendDonorTier } from "./application/ExtendDonorTier";
+export { GetDonorTier } from "./application/GetDonorTier";
 export { GrantCosmeticToUser } from "./application/GrantCosmeticToUser";
 export { EntitlementSource } from "./domain/EntitlementSource";

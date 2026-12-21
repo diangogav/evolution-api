@@ -13,6 +13,7 @@ import {
 import { DonorCodePostgresRepository } from "../../modules/donations/infrastructure/DonorCodePostgresRepository";
 import { KofiDonationPostgresRepository } from "../../modules/donations/infrastructure/KofiDonationPostgresRepository";
 import { ExtendDonorTier } from "../../modules/entitlements/application/ExtendDonorTier";
+import { GetDonorTier } from "../../modules/entitlements/application/GetDonorTier";
 import { GrantCosmeticToUser } from "../../modules/entitlements/application/GrantCosmeticToUser";
 import { EntitlementPostgresRepository } from "../../modules/entitlements/infrastructure/EntitlementPostgresRepository";
 import { CosmeticsTransactionRunner } from "../../modules/rewards/infrastructure/CosmeticsTransactionRunner";
@@ -29,6 +30,7 @@ const rewards = new GrantDonationRewards(
 	new ExtendDonorTier(entitlements),
 );
 const getMyDonorCode = new GetMyDonorCode(codes);
+const getDonorTier = new GetDonorTier(entitlements);
 const receiveKofiDonation = config.kofi.verificationToken
 	? new ReceiveKofiDonation(
 			config.kofi.verificationToken,
@@ -41,19 +43,32 @@ const receiveKofiDonation = config.kofi.verificationToken
 
 export const donationsRouter = new Elysia()
 	.guard({}, (app) =>
-		app.use(requireUser).get("/me/donor-code", ({ userId }) => getMyDonorCode.run(userId), {
-			detail: {
-				tags: ["Donations"],
-				summary: "Get my donor code",
-				description:
-					"The code the player pastes in the Ko-fi message so the donation reaches their account. Made on first read.",
-				security: [{ bearerAuth: [] }],
-				responses: {
-					200: jsonOk(DonorCodeSchema, "Donor code", { code: "EVO-7K2M" }),
-					...errorResponses(401, 403),
+		app.use(requireUser).get(
+			"/me/donor-code",
+			async ({ userId }) => {
+				const [{ code }, tier] = await Promise.all([
+					getMyDonorCode.run(userId),
+					getDonorTier.run(userId),
+				]);
+				return { code, donor: tier && { until: tier.until?.toISOString() ?? null } };
+			},
+			{
+				detail: {
+					tags: ["Donations"],
+					summary: "Get my donor code",
+					description:
+						"The code the player pastes in the Ko-fi message so the donation reaches their account, made on first read, and until when the player's donor benefits last.",
+					security: [{ bearerAuth: [] }],
+					responses: {
+						200: jsonOk(DonorCodeSchema, "Donor code", {
+							code: "EVO-7K2M",
+							donor: { until: "2027-01-18T01:05:43.462Z" },
+						}),
+						...errorResponses(401, 403),
+					},
 				},
 			},
-		}),
+		),
 	)
 	.post(
 		"/webhooks/kofi",
