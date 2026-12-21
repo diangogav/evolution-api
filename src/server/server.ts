@@ -37,6 +37,7 @@ import { donationsRouter } from "./routes/donations-router";
 import { essenceRouter, shopRouter } from "./routes/shop-router";
 import { publicEmoteBarRouter } from "./routes/public-emote-bar-router";
 import { publicAvatarsRouter } from "./routes/public-avatars-router";
+import { publicDonorsRouter } from "./routes/public-donors-router";
 import { publicLoadoutRouter } from "./routes/public-loadout-router";
 import { rankedTiersRouter } from "./routes/ranked-tiers-router";
 import { adminCosmeticsRouter } from "./routes/admin-cosmetics-router";
@@ -139,6 +140,7 @@ export function mountApiV1Routes(app: Elysia) {
 			.use(botLoadoutRouter)
 			.use(publicEmoteBarRouter)
 			.use(publicAvatarsRouter)
+			.use(publicDonorsRouter)
 			.use(adminCosmeticsRouter)
 			.use(adminModerationRouter)
 			.use(adminStatsRouter)
