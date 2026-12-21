@@ -39,6 +39,7 @@ describe("RequestDoorDuel", () => {
 		const reservation = world.redis.get("RSV0000000000001");
 		expect(reservation?.format).toBe("goat");
 		expect(reservation?.options.deckLock).toBe("exact");
+		expect(reservation?.options).toMatchObject({ listed: true, spectators: false });
 		expect(reservation?.participants).toEqual([
 			{ seat: 0, kind: "user", userId: USER, requiredDeck: { main: [1, 2], extra: [3], side: [] } },
 			{ seat: 1, kind: "windbot", botName: "Sentinel5" },

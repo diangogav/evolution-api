@@ -30,7 +30,8 @@ export function adventDuelReservation(input: {
 		],
 		options: {
 			spectators: false,
-			listed: false,
+			// Shown in the room list so the lobby looks alive; the room stays private.
+			listed: true,
 			reconnect: false,
 			deckLock: "exact",
 			lobbyTimeoutSeconds: ADVENT_LOBBY_TIMEOUT_SECONDS,
