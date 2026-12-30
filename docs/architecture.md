@@ -50,6 +50,7 @@ Modules that exist today (`src/modules/*`):
 | `event-run` | Seasonal event gauntlets: the event catalog, runs, event duels and their worker. |
 | `economy-stats` | Essence earned and spent by kind and day, balances and holders, store sales and top buyers, for the backoffice. |
 | `event-stats` | Per-event run, wave, deck and player stats for the backoffice. |
+| `chat-rooms` | Public chat rooms (one today, `global`): messages posted over HTTP and kept for a day in Redis, with a rule per room for who writes; gated by `CHAT_ROOMS_ENABLED`. |
 | `lightning` | Lightning tournaments: short arenas that pair idle players continuously by score, or Swiss rounds (see `design/lightning-swiss.md`), one reserved duel per pairing, with standings, season ranking and prizes, and their worker (see `design/lightning-tournaments.md`); and a chat per tournament, posted over HTTP and read as an SSE stream fanned out through Redis pub/sub (see `design/lightning-chat.md`). |
 | `loadout` | A player's equipped cosmetics — own view and public view. |
 | `match` | Match history retrieval. |
@@ -117,6 +118,7 @@ Routers (`src/server/routes/`) and `src/server/composition/` are the composition
 | `eventRunsRouter` | `/event-runs` | `src/server/routes/event-run-router.ts` |
 | `adventCalendarsRouter` | `/advent-calendars` | `src/server/routes/advent-calendar-router.ts` |
 | `communityDecksRouter` | `/community-decks` | `src/server/routes/community-decks-router.ts` |
+| `chatRoomsRouter` | `/chat/rooms` | `src/server/routes/chat-rooms-router.ts` |
 | `lightningRouter` | `/lightning` | `src/server/routes/lightning-router.ts` |
 
 ## Data
@@ -130,7 +132,7 @@ Both `DataSource`s point at the same Postgres instance but track migrations inde
 
 `src/evolution-types/` is the schema package shared by this API and EDOpro-server-ts, vendored by both as a git submodule. Its entities and migrations change in the evolution-types repository and reach this API by bumping the submodule; they are never edited inside this checkout. Its migrations run with the package's own `migration:run`. The cosmetics `DataSource` declares its foreign key to `users(id)` in raw SQL inside its own migration, so it never manages the shared `users` table.
 
-Module-to-DataSource mapping: `catalog`, `loadout`, `emote-bar`, `entitlements`, `community-decks`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `player-reports`, `reserved-duel`, `rewards` and `user-decks` use the cosmetics `DataSource` (`account-formats` reads and writes `formats` on the shared `users` table; `rewards` also reads matches and achievements from the shared schema through its `*Source` adapters; `user`'s `UserDirectoryPostgresRepository` reads usernames from the shared `users` table; `account-formats`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `reserved-duel` and `user-decks` query through `src/shared/persistence/runQuery.ts`, `lightning` reads usernames and bans from the shared tables in place, and `advent-stats` and `economy-stats` read usernames and matches the same way). Every other module that touches Postgres (`activity-stats`, `user`, `achievements`, `match`, `match-annulment`, `points-ledger`, `rating`, `stats`, `tiers`, `ban-list`) uses the shared `evolution-types` `DataSource`. `ticket` uses Redis, not Postgres. Both `DataSource`s are initialized at startup in `src/index.ts`.
+Module-to-DataSource mapping: `catalog`, `loadout`, `emote-bar`, `entitlements`, `community-decks`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `player-reports`, `reserved-duel`, `rewards` and `user-decks` use the cosmetics `DataSource` (`account-formats` reads and writes `formats` on the shared `users` table; `rewards` also reads matches and achievements from the shared schema through its `*Source` adapters; `user`'s `UserDirectoryPostgresRepository` reads usernames from the shared `users` table; `account-formats`, `advent-calendar`, `advent-stats`, `economy-stats`, `event-run`, `event-stats`, `lightning`, `reserved-duel` and `user-decks` query through `src/shared/persistence/runQuery.ts`, `lightning` reads usernames and bans from the shared tables in place, and `advent-stats` and `economy-stats` read usernames and matches the same way). Every other module that touches Postgres (`activity-stats`, `user`, `achievements`, `match`, `match-annulment`, `points-ledger`, `rating`, `stats`, `tiers`, `ban-list`) uses the shared `evolution-types` `DataSource`. `ticket` uses Redis, not Postgres; `chat-rooms` keeps its messages in Redis and reads accounts from the shared `users` table through `runQuery`. Both `DataSource`s are initialized at startup in `src/index.ts`.
 
 ## Errors
 
@@ -165,7 +167,7 @@ new Elysia({ prefix: "/me/missions" }).guard({}, (app) =>
 );
 ```
 
-`requireUser` applies only to the routes inside that guard. **`user-router.ts`** (its authenticated, non-admin endpoints), **`ticket-router.ts`**, **`me-cosmetics-router.ts`**, **`loadout-router.ts`**, **`emote-bar-router.ts`**, **`missions-router.ts`**, **`shop-router.ts`**, **`event-run-router.ts`**, **`advent-calendar-router.ts`**, **`player-reports-router.ts`** and the player routes of **`lightning-router.ts`** use it. Public reads (`cosmetics-router.ts`, `public-loadout-router.ts`, `bot-loadout-router.ts`, `public-emote-bar-router.ts`, `achievements-router.ts`, `community-decks-router.ts`, and the list, detail and ranking of `lightning-router.ts`) have no token to check. Admin routes (`admin-*-router.ts`, the admin half of `player-reports-router.ts`, create and cancel in `lightning-router.ts` (its chat delete calls `adminAuthorizer` inside the `requireUser` guard), and the ban endpoints of `user-router.ts`) use `bearer()` with `adminAuthorizer` instead, and stay outside `requireUser` so an admin can act on a banned user.
+`requireUser` applies only to the routes inside that guard. **`user-router.ts`** (its authenticated, non-admin endpoints), **`ticket-router.ts`**, **`me-cosmetics-router.ts`**, **`loadout-router.ts`**, **`emote-bar-router.ts`**, **`missions-router.ts`**, **`shop-router.ts`**, **`event-run-router.ts`**, **`advent-calendar-router.ts`**, **`player-reports-router.ts`**, **`chat-rooms-router.ts`** and the player routes of **`lightning-router.ts`** use it. Public reads (`cosmetics-router.ts`, `public-loadout-router.ts`, `bot-loadout-router.ts`, `public-emote-bar-router.ts`, `achievements-router.ts`, `community-decks-router.ts`, and the list, detail and ranking of `lightning-router.ts`) have no token to check. Admin routes (`admin-*-router.ts`, the admin half of `player-reports-router.ts`, create and cancel in `lightning-router.ts` (its chat delete calls `adminAuthorizer` inside the `requireUser` guard, as the message delete of `chat-rooms-router.ts` does), and the ban endpoints of `user-router.ts`) use `bearer()` with `adminAuthorizer` instead, and stay outside `requireUser` so an admin can act on a banned user.
 
 ### Sessions and refresh tokens
 
@@ -289,7 +291,7 @@ Env var names only — never read `.env` values, only `src/config/index.ts`.
 | --- | --- | --- |
 | Email (Resend) | Sends password-reset and account emails from `user-router.ts` (`ResendEmailSender`, `src/shared/email/infrastructure/ResendEmailSender.ts`). | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
 | R2 (Cloudflare) | Signs URLs and stores cosmetic asset files (`src/modules/assets/infrastructure/createR2AssetUrlSigner.ts`, `createR2CosmeticAssetStorage.ts`). | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_SIGNED_URL_TTL` |
-| Redis | Backs ranked game tickets (`src/modules/ticket/infrastructure/BunRedisRankedTicketRepository.ts`), duel reservations (`src/modules/reserved-duel/infrastructure/BunRedisReservationStore.ts`) and the lightning chat rate limit and fan-out; the chat subscriptions use a second connection per instance (`src/modules/lightning/infrastructure/LightningChatHub.ts`). | `REDIS_URL` |
+| Redis | Backs ranked game tickets (`src/modules/ticket/infrastructure/BunRedisRankedTicketRepository.ts`), duel reservations (`src/modules/reserved-duel/infrastructure/BunRedisReservationStore.ts`) the chat room messages and rate limit (`src/modules/chat-rooms/infrastructure/RedisChatRoomStore.ts`), and the lightning chat rate limit and fan-out; the chat subscriptions use a second connection per instance (`src/modules/lightning/infrastructure/LightningChatHub.ts`). | `REDIS_URL` |
 
 ## Swagger and the OpenAPI ratchet
 

@@ -26,6 +26,7 @@ import { emoteBarRouter } from "./routes/emote-bar-router";
 import { playerAvatarRouter } from "./routes/player-avatar-router";
 import { botLoadoutRouter } from "./routes/bot-loadout-router";
 import { eventRunsRouter, eventsRouter } from "./routes/event-run-router";
+import { chatRoomsRouter } from "./routes/chat-rooms-router";
 import { lightningRouter } from "./routes/lightning-router";
 import { loadoutRouter } from "./routes/loadout-router";
 import { meCosmeticsRouter } from "./routes/me-cosmetics-router";
@@ -156,6 +157,7 @@ export function mountApiV1Routes(app: Elysia) {
 			.use(adventCalendarsRouter)
 			.use(communityDecksRouter)
 			.use(lightningRouter)
+			.use(chatRoomsRouter)
 			.use(pushRouter)
 			.use(playerReportsRouter)
 			.use(adminPlayerReportsRouter);
