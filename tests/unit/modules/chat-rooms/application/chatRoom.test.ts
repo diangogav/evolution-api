@@ -3,7 +3,9 @@ import { describe, expect, it } from "bun:test";
 import { DeleteChatRoomMessage } from "../../../../../src/modules/chat-rooms/application/DeleteChatRoomMessage";
 import { GetChatRoomReplay } from "../../../../../src/modules/chat-rooms/application/GetChatRoomReplay";
 import { GetChatRoomHistory } from "../../../../../src/modules/chat-rooms/application/GetChatRoomHistory";
+import { ListChatRoomReports } from "../../../../../src/modules/chat-rooms/application/ListChatRoomReports";
 import { PostChatRoomMessage } from "../../../../../src/modules/chat-rooms/application/PostChatRoomMessage";
+import { ReportChatRoomMessage } from "../../../../../src/modules/chat-rooms/application/ReportChatRoomMessage";
 import { CHAT_ROOM_RATE_MAX_MESSAGES } from "../../../../../src/modules/chat-rooms/domain/ChatRoom";
 import { CHAT_ROOM_KEPT_MESSAGES } from "../../../../../src/modules/chat-rooms/domain/ChatRoomMessage";
 import { AuthenticationError } from "../../../../../src/shared/errors/AuthenticationError";
@@ -30,6 +32,14 @@ function build() {
 		),
 		remove: new DeleteChatRoomMessage(world.rooms, world.store, world.publisher, world.logger),
 		replay: new GetChatRoomReplay(world.rooms, world.store),
+		report: new ReportChatRoomMessage(
+			world.rooms,
+			world.store,
+			world.reports,
+			world.publisher,
+			world.logger,
+		),
+		list: new ListChatRoomReports(world.reports),
 	};
 }
 
@@ -252,5 +262,101 @@ describe("GetChatRoomReplay", () => {
 		await expect(app.replay.run({ room: "nowhere", afterId: null, now: NOW })).rejects.toThrow(
 			NotFoundError,
 		);
+	});
+});
+
+describe("ReportChatRoomMessage", () => {
+	const report = (app: ReturnType<typeof build>, reporterId: string, now = NOW, room = "global") =>
+		app.report.run({ room, messageId: 1, reporterId, now });
+
+	it("copies the message into the report", async () => {
+		const app = build();
+		await say(app, "you are bad");
+
+		await report(app, "r-1", minutesAfter(6));
+
+		expect(app.reports.rows).toEqual([
+			{
+				room: "global",
+				messageId: 1,
+				messageAt: NOW,
+				body: "you are bad",
+				authorId: "u-1",
+				reporterId: "r-1",
+				createdAt: minutesAfter(6),
+			},
+		]);
+		expect(await app.store.all("global")).toHaveLength(1);
+	});
+
+	it("removes the message for everyone at three distinct reporters, not before", async () => {
+		const app = build();
+		await say(app, "you are bad");
+
+		await report(app, "r-1");
+		await report(app, "r-1");
+		await report(app, "r-2");
+		expect(await app.store.all("global")).toHaveLength(1);
+		expect(app.publisher.events.some((event) => event.type === "deleted")).toBe(false);
+
+		await report(app, "r-3");
+		expect(await app.store.all("global")).toHaveLength(0);
+		expect(app.publisher.events[app.publisher.events.length - 1]).toEqual({
+			type: "deleted",
+			room: "global",
+			id: 1,
+		});
+		expect(app.reports.rows).toHaveLength(3);
+	});
+
+	it("counts the reports of each room apart, though ids repeat across rooms", async () => {
+		const app = build();
+		await say(app, "bad here");
+		await say(app, "fine there", NOW, "side");
+
+		await report(app, "r-1");
+		await report(app, "r-2");
+		await report(app, "r-3", NOW, "side");
+
+		expect(await app.store.all("global")).toHaveLength(1);
+		expect(await app.store.all("side")).toHaveLength(1);
+	});
+
+	it("still removes the message when the fan-out fails", async () => {
+		const app = build();
+		await say(app, "you are bad");
+		app.publisher.fail = true;
+
+		for (const reporter of ["r-1", "r-2", "r-3"]) await report(app, reporter);
+
+		expect(await app.store.all("global")).toHaveLength(0);
+		expect(app.logs.error[0]).toContain("could not publish the removal of 1");
+	});
+
+	it("refuses an unknown room, a message that is gone or expired, and the author's own", async () => {
+		const app = build();
+
+		await expect(report(app, "r-1", NOW, "nowhere")).rejects.toThrow(NotFoundError);
+		await expect(report(app, "r-1")).rejects.toThrow(NotFoundError);
+		await say(app, "mine");
+		await expect(report(app, "r-1", minutesAfter(24 * 60))).rejects.toThrow(NotFoundError);
+		await expect(report(app, "u-1")).rejects.toThrow(UnprocessableError);
+		expect(app.reports.rows).toEqual([]);
+	});
+});
+
+describe("ListChatRoomReports", () => {
+	it("asks for fifty by default and never more", async () => {
+		const app = build();
+
+		await app.list.run({});
+		await app.list.run({ room: "global", before: 40, limit: 10 });
+		await app.list.run({ limit: 500 });
+
+		expect(app.reports.pages).toEqual([
+			{ room: undefined, before: undefined, limit: 50 },
+			{ room: "global", before: 40, limit: 10 },
+			{ room: undefined, before: undefined, limit: 50 },
+		]);
 	});
 });

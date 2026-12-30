@@ -89,6 +89,10 @@ const TAGS = [
 		description: "Event catalog and per event run, wave, deck and duel stats (admin only)",
 	},
 	{
+		name: "Chat Admin",
+		description: "Reports on chat room messages (admin only)",
+	},
+	{
 		name: "Lightning Admin",
 		description: "Scheduling and cancelling lightning tournaments (admin only)",
 	},
@@ -116,6 +120,7 @@ const TAG_GROUPS = [
 			"Advent Stats",
 			"Event Stats",
 			"Lightning Admin",
+			"Chat Admin",
 			"Player Reports Admin",
 		],
 	},
