@@ -115,6 +115,7 @@ const PROTECTED_OPERATIONS = [
 	"GET /api/v1/chat/rooms/{room}/messages",
 	"POST /api/v1/chat/rooms/{room}/messages",
 	"DELETE /api/v1/chat/rooms/{room}/messages/{id}",
+	"GET /api/v1/chat/rooms/{room}/stream",
 ];
 
 // Operations whose success has no body; they declare it with `emptyOk`.
@@ -135,7 +136,10 @@ const EMPTY_BODY_OPERATIONS = [
 
 // Operations that answer with a Server-Sent Events stream instead of a JSON body; they
 // declare a 2xx text/event-stream response.
-const STREAM_OPERATIONS = ["GET /api/v1/lightning/{id}/chat/stream"];
+const STREAM_OPERATIONS = [
+	"GET /api/v1/lightning/{id}/chat/stream",
+	"GET /api/v1/chat/rooms/{room}/stream",
+];
 
 // Operations the browser opens as a page navigation and that always answer with a
 // redirect; they declare a 302 response instead of a 2xx one.

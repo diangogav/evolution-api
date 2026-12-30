@@ -1,15 +1,12 @@
 import { AuthenticationError } from "../../../shared/errors/AuthenticationError";
 import { NotFoundError } from "../../../shared/errors/NotFoundError";
-import type { ChatRoomAccount, ChatRoomAccounts, ChatRooms } from "../domain/ChatRoom";
+import type {
+	ChatRoomAccount,
+	ChatRoomAccounts,
+	ChatRoomMessageView,
+	ChatRooms,
+} from "../domain/ChatRoom";
 import type { ChatRoomMessage } from "../domain/ChatRoomMessage";
-
-/** A message as players see it. */
-export type ChatRoomMessageView = {
-	id: number;
-	author: { userId: string; username: string; admin: boolean };
-	body: string;
-	createdAt: string;
-};
 
 export function toChatRoomMessageView(message: ChatRoomMessage): ChatRoomMessageView {
 	return {
@@ -18,6 +15,10 @@ export function toChatRoomMessageView(message: ChatRoomMessage): ChatRoomMessage
 		body: message.body,
 		createdAt: message.createdAt.toISOString(),
 	};
+}
+
+export function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 /** Resolves a room and what its rule says about the caller. */

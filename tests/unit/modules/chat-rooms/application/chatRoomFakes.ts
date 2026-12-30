@@ -2,6 +2,7 @@ import { ChatRoomWriterCheck } from "../../../../../src/modules/chat-rooms/appli
 import {
 	CHAT_ROOM_RATE_MAX_MESSAGES,
 	type ChatRoomAccount,
+	type ChatRoomEvent,
 	type ChatRoomRateLimiter,
 	ChatRooms,
 	type ChatRoomStore,
@@ -38,6 +39,25 @@ export class FakeChatRoomStore implements ChatRoomStore {
 		const after = before.filter((message) => message.id !== id);
 		this.rooms.set(room, after);
 		return after.length < before.length;
+	}
+
+	async lastId(room: string) {
+		return this.counters.get(room) ?? 0;
+	}
+
+	/** Redis lost the counter: ids start over. */
+	loseCounter(room: string) {
+		this.counters.delete(room);
+	}
+}
+
+export class FakePublisher {
+	events: ChatRoomEvent[] = [];
+	fail = false;
+
+	async publish(event: ChatRoomEvent) {
+		if (this.fail) throw new Error("redis down");
+		this.events.push(event);
 	}
 }
 
@@ -78,7 +98,7 @@ export function chatRoomWorld() {
 	const writers = new ChatRoomWriterCheck(rooms, {
 		find: async (userId) => accounts.get(userId) ?? null,
 	});
-	const logs: string[] = [];
+	const logs = { info: [] as string[], error: [] as string[] };
 	return {
 		accounts,
 		rooms,
@@ -86,6 +106,10 @@ export function chatRoomWorld() {
 		store: new FakeChatRoomStore(),
 		limiter: new FakeRateLimiter(),
 		logs,
-		logger: { info: (message: unknown) => logs.push(String(message)) },
+		publisher: new FakePublisher(),
+		logger: {
+			info: (message: unknown) => logs.info.push(String(message)),
+			error: (error: string | Error) => logs.error.push(String(error)),
+		},
 	};
 }

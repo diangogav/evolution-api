@@ -1,10 +1,6 @@
-import type { ChatRoomStore } from "../domain/ChatRoom";
+import type { ChatRoomMessageView, ChatRoomStore } from "../domain/ChatRoom";
 import { isLive } from "../domain/ChatRoomMessage";
-import {
-	type ChatRoomMessageView,
-	type ChatRoomWriterCheck,
-	toChatRoomMessageView,
-} from "./ChatRoomWriterCheck";
+import { type ChatRoomWriterCheck, toChatRoomMessageView } from "./ChatRoomWriterCheck";
 
 export type GetChatRoomHistoryInput = { room: string; userId: string; now: Date };
 

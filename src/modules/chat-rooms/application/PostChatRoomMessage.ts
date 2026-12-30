@@ -1,29 +1,35 @@
 import { ForbiddenError } from "../../../shared/errors/ForbiddenError";
 import { TooManyRequestsError } from "../../../shared/errors/TooManyRequestsError";
 import { UnprocessableError } from "../../../shared/errors/UnprocessableError";
+import type { Logger } from "../../../shared/logger/domain/Logger";
 import {
 	CHAT_ROOM_WRITER_ALLOWED,
+	type ChatRoomMessageView,
+	type ChatRoomPublisher,
 	type ChatRoomRateLimiter,
 	type ChatRoomStore,
 } from "../domain/ChatRoom";
 import { chatRoomBody, InvalidChatRoomBody } from "../domain/ChatRoomMessage";
 import {
-	type ChatRoomMessageView,
 	type ChatRoomWriterCheck,
+	errorMessage,
 	toChatRoomMessageView,
 } from "./ChatRoomWriterCheck";
 
 export type PostChatRoomMessageInput = { room: string; userId: string; body: string; now: Date };
 
 /**
- * Writes a message in a room. The body is validated before the rate limit is consumed,
- * so a refused message costs no quota.
+ * Writes a message in a room, then fans it out. The body is validated before the rate
+ * limit is consumed, so a refused message costs no quota. A failed publish is only logged:
+ * readers see the message on their next history load.
  */
 export class PostChatRoomMessage {
 	constructor(
 		private readonly writers: Pick<ChatRoomWriterCheck, "check">,
 		private readonly store: Pick<ChatRoomStore, "append">,
 		private readonly rateLimiter: ChatRoomRateLimiter,
+		private readonly publisher: ChatRoomPublisher,
+		private readonly logger: Pick<Logger, "error">,
 	) {}
 
 	async run(input: PostChatRoomMessageInput): Promise<ChatRoomMessageView> {
@@ -41,7 +47,15 @@ export class PostChatRoomMessage {
 			body,
 			createdAt: input.now,
 		});
-		return toChatRoomMessageView(stored);
+		const view = toChatRoomMessageView(stored);
+		try {
+			await this.publisher.publish({ type: "message", room: input.room, message: view });
+		} catch (error) {
+			this.logger.error(
+				`Chat room ${input.room} could not publish message ${stored.id}: ${errorMessage(error)}`,
+			);
+		}
+		return view;
 	}
 }
 

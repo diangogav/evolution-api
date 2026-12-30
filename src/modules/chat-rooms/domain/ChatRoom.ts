@@ -52,6 +52,29 @@ export interface ChatRoomStore {
 	all(room: string): Promise<ChatRoomMessage[]>;
 	/** Takes a message out of the room. True only for the call that removed it. */
 	remove(room: string, id: number): Promise<boolean>;
+	/** The highest id the room handed out so far; 0 when none (or the counter was lost). */
+	lastId(room: string): Promise<number>;
+}
+
+/** A message as players see it. */
+export type ChatRoomMessageView = {
+	id: number;
+	author: { userId: string; username: string; admin: boolean };
+	body: string;
+	createdAt: string;
+};
+
+/** `deleted`: the message left the room before its time. */
+export type ChatRoomEvent =
+	| { type: "message"; room: string; message: ChatRoomMessageView }
+	| { type: "deleted"; room: string; id: number };
+
+/**
+ * Pushes events to every API instance holding a stream. Best effort: a lost event reaches
+ * readers on their next history load.
+ */
+export interface ChatRoomPublisher {
+	publish(event: ChatRoomEvent): Promise<void>;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { TooManyRequestsError } from "../../../shared/errors/TooManyRequestsError";
 import { Logger } from "../../../shared/logger/domain/Logger";
 import { GetLightningChatReplay } from "../application/GetLightningChatReplay";
-import { formatSseComment, formatSseEvent } from "./formatSseEvent";
+import { formatSseComment, formatSseEvent } from "../../../shared/sse/formatSseEvent";
 import { LightningChatHub, LightningChatHubEvent } from "./LightningChatHub";
 
 /** Idle proxies close quiet connections; a comment this often keeps the stream open. */
