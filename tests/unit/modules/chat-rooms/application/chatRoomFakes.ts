@@ -4,6 +4,9 @@ import {
 	type ChatRoomAccount,
 	type ChatRoomEvent,
 	type ChatRoomRateLimiter,
+	type ChatRoomReport,
+	type ChatRoomReportPage,
+	type ChatRoomReportRepository,
 	ChatRooms,
 	type ChatRoomStore,
 } from "../../../../../src/modules/chat-rooms/domain/ChatRoom";
@@ -32,6 +35,10 @@ export class FakeChatRoomStore implements ChatRoomStore {
 
 	async all(room: string) {
 		return [...(this.rooms.get(room) ?? [])];
+	}
+
+	async find(room: string, id: number) {
+		return (await this.all(room)).find((message) => message.id === id) ?? null;
 	}
 
 	async remove(room: string, id: number) {
@@ -77,6 +84,37 @@ export class FakeRateLimiter implements ChatRoomRateLimiter {
 	}
 }
 
+/** One row per room, message, message time and reporter, as the table's unique key keeps them. */
+export class FakeReports implements ChatRoomReportRepository {
+	rows: ChatRoomReport[] = [];
+	pages: ChatRoomReportPage[] = [];
+
+	async add(report: ChatRoomReport) {
+		if (
+			!this.rows.some((row) => sameMessage(row, report) && row.reporterId === report.reporterId)
+		) {
+			this.rows.push(report);
+		}
+	}
+
+	async countReporters(room: string, messageId: number, messageAt: Date) {
+		const key = { room, messageId, messageAt };
+		return new Set(this.rows.filter((row) => sameMessage(row, key)).map((row) => row.reporterId))
+			.size;
+	}
+
+	async list(page: ChatRoomReportPage) {
+		this.pages.push(page);
+		return [];
+	}
+}
+
+type MessageKey = Pick<ChatRoomReport, "room" | "messageId" | "messageAt">;
+const sameMessage = (a: MessageKey, b: MessageKey) =>
+	a.room === b.room &&
+	a.messageId === b.messageId &&
+	a.messageAt.getTime() === b.messageAt.getTime();
+
 export const verified = (username: string, admin = false): ChatRoomAccount => ({
 	username,
 	admin,
@@ -107,6 +145,7 @@ export function chatRoomWorld() {
 		limiter: new FakeRateLimiter(),
 		logs,
 		publisher: new FakePublisher(),
+		reports: new FakeReports(),
 		logger: {
 			info: (message: unknown) => logs.info.push(String(message)),
 			error: (error: string | Error) => logs.error.push(String(error)),

@@ -3,6 +3,10 @@ import type { ChatRoomMessage, NewChatRoomMessage } from "./ChatRoomMessage";
 
 export const CHAT_ROOM_RATE_MAX_MESSAGES = 5;
 export const CHAT_ROOM_RATE_WINDOW_SECONDS = 10;
+/** Distinct accounts whose reports take a message out of its room for everyone. */
+export const CHAT_ROOM_REMOVE_AT_REPORTS = 3;
+/** Reports an admin reads per page, at most. */
+export const CHAT_ROOM_REPORTS_PAGE_SIZE = 50;
 
 /** Room keys travel in URLs and Redis keys. */
 export const CHAT_ROOM_KEY_PATTERN = "^[a-z0-9-]{1,32}$";
@@ -50,6 +54,7 @@ export interface ChatRoomStore {
 	append(room: string, message: NewChatRoomMessage): Promise<ChatRoomMessage>;
 	/** Every kept message of the room, oldest first. */
 	all(room: string): Promise<ChatRoomMessage[]>;
+	find(room: string, id: number): Promise<ChatRoomMessage | null>;
 	/** Takes a message out of the room. True only for the call that removed it. */
 	remove(room: string, id: number): Promise<boolean>;
 	/** The highest id the room handed out so far; 0 when none (or the counter was lost). */
@@ -88,4 +93,50 @@ export interface ChatRoomRateLimiter {
 
 export interface ChatRoomAccounts {
 	find(userId: string): Promise<ChatRoomAccount | null>;
+}
+
+/**
+ * A report keeps a copy of the message, since the message itself is gone within the day
+ * and moderators may look later.
+ */
+export type ChatRoomReport = {
+	room: string;
+	messageId: number;
+	messageAt: Date;
+	body: string;
+	authorId: string;
+	reporterId: string;
+	createdAt: Date;
+};
+
+/** A stored report as an admin reads it, with the names the accounts hold today. */
+export type ChatRoomReportView = {
+	id: number;
+	room: string;
+	messageId: number;
+	messageAt: string;
+	body: string;
+	author: { userId: string; username: string };
+	reporter: { userId: string; username: string };
+	createdAt: string;
+};
+
+export type ChatRoomReportPage = {
+	/** Only this room; every room when absent. */
+	room?: string;
+	/** Only reports with a lower id: the last id of the previous page. */
+	before?: number;
+	limit: number;
+};
+
+export interface ChatRoomReportRepository {
+	/** Records the report; an account reporting the same message again changes nothing. */
+	add(report: ChatRoomReport): Promise<void>;
+	/**
+	 * Distinct accounts that reported the message. The message's time is part of its key:
+	 * the id counter lives in Redis and starts over if Redis loses it.
+	 */
+	countReporters(room: string, messageId: number, messageAt: Date): Promise<number>;
+	/** Newest first. */
+	list(page: ChatRoomReportPage): Promise<ChatRoomReportView[]>;
 }

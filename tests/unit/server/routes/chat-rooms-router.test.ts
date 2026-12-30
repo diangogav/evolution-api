@@ -13,6 +13,7 @@ import { ChatRoomStreams } from "../../../../src/modules/chat-rooms/infrastructu
 import { createRequireUser } from "../../../../src/server/auth/requireUser";
 import {
 	type ChatRoomsRouterDependencies,
+	createAdminChatReportsRouter,
 	createChatRoomsRouter,
 } from "../../../../src/server/routes/chat-rooms-router";
 import { mapDomainErrorStatus } from "../../../../src/server/server";
@@ -68,6 +69,8 @@ function buildApp(enabled = true) {
 		history: (): unknown => ({ messages: [message], writer: "allowed" }),
 		post: (): unknown => message,
 		remove: (): unknown => undefined,
+		report: (): unknown => undefined,
+		list: (): unknown => [],
 	};
 	const record = (useCase: keyof typeof answers) => ({
 		run: (async (input: unknown) => {
@@ -107,6 +110,7 @@ function buildApp(enabled = true) {
 		history: record("history"),
 		post: record("post"),
 		remove: record("remove"),
+		report: record("report"),
 		stream: new ChatRoomStreams(
 			hub,
 			replay,
@@ -114,7 +118,16 @@ function buildApp(enabled = true) {
 			{ settleTimeoutMs: 50, repeat: () => () => undefined },
 		),
 	};
-	const app = new Elysia().onError(mapDomainErrorStatus).use(createChatRoomsRouter(deps));
+	const app = new Elysia()
+		.onError(mapDomainErrorStatus)
+		.use(createChatRoomsRouter(deps))
+		.use(
+			createAdminChatReportsRouter({
+				enabled,
+				authorizer: deps.authorizer,
+				list: record("list"),
+			}),
+		);
 	return { app, calls, answers, hub, subscriber, replay };
 }
 
@@ -128,7 +141,8 @@ function send(
 	const headers: Record<string, string> = { ...extra };
 	if (token) headers.authorization = `Bearer ${token}`;
 	if (body !== undefined) headers["content-type"] = "application/json";
-	return new Request(`http://localhost/chat/rooms${path}`, {
+	const base = path.startsWith("/admin") ? "" : "/chat/rooms";
+	return new Request(`http://localhost${base}${path}`, {
 		method,
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
@@ -227,9 +241,56 @@ describe("chat rooms router", () => {
 			app.handle(send("POST", "/global/messages", "u-1", { body: "x".repeat(201) })),
 			app.handle(send("DELETE", "/global/messages/7", "admin-token")),
 			app.handle(send("GET", "/global/stream", "u-1")),
+			app.handle(send("POST", "/global/messages/7/report", "u-1")),
+			app.handle(send("GET", "/admin/chat/reports", "admin-token")),
 		]);
 
-		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
+		expect(responses.map((response) => response.status)).toEqual([
+			404, 404, 404, 404, 404, 404, 404,
+		]);
+		expect(calls).toEqual([]);
+	});
+});
+
+describe("chat rooms router — reports", () => {
+	it("records a report for a signed-in account and answers 204", async () => {
+		const { app, calls } = buildApp();
+
+		expect((await app.handle(send("POST", "/global/messages/7/report"))).status).toBe(401);
+		const response = await app.handle(send("POST", "/global/messages/7/report", "u-2"));
+
+		expect(response.status).toBe(204);
+		expect(calls).toEqual([
+			{ useCase: "report", input: { room: "global", messageId: 7, reporterId: "u-2", now: NOW } },
+		]);
+	});
+
+	it("lists the reports for an admin only, with the page it asked for", async () => {
+		const { app, calls } = buildApp();
+
+		expect((await app.handle(send("GET", "/admin/chat/reports"))).status).toBe(401);
+		expect((await app.handle(send("GET", "/admin/chat/reports", "u-1"))).status).toBe(403);
+		const all = await app.handle(send("GET", "/admin/chat/reports", "admin-token"));
+		const page = await app.handle(
+			send("GET", "/admin/chat/reports?room=global&before=40&limit=10", "admin-token"),
+		);
+
+		expect(all.status).toBe(200);
+		expect(await all.json()).toEqual([]);
+		expect(page.status).toBe(200);
+		expect(calls).toEqual([
+			{ useCase: "list", input: {} },
+			{ useCase: "list", input: { room: "global", before: 40, limit: 10 } },
+		]);
+	});
+
+	it("refuses a page above fifty and a cursor that is not a positive id", async () => {
+		const { app, calls } = buildApp();
+		const get = (query: string) =>
+			app.handle(send("GET", `/admin/chat/reports?${query}`, "admin-token"));
+
+		expect((await get("limit=51")).status).toBe(422);
+		expect((await get("before=0")).status).toBe(422);
 		expect(calls).toEqual([]);
 	});
 });

@@ -116,6 +116,8 @@ const PROTECTED_OPERATIONS = [
 	"POST /api/v1/chat/rooms/{room}/messages",
 	"DELETE /api/v1/chat/rooms/{room}/messages/{id}",
 	"GET /api/v1/chat/rooms/{room}/stream",
+	"POST /api/v1/chat/rooms/{room}/messages/{id}/report",
+	"GET /api/v1/admin/chat/reports",
 ];
 
 // Operations whose success has no body; they declare it with `emptyOk`.
@@ -132,6 +134,7 @@ const EMPTY_BODY_OPERATIONS = [
 	"DELETE /api/v1/lightning/{id}/chat/{messageId}",
 	"DELETE /api/v1/me/avatar/",
 	"DELETE /api/v1/chat/rooms/{room}/messages/{id}",
+	"POST /api/v1/chat/rooms/{room}/messages/{id}/report",
 ];
 
 // Operations that answer with a Server-Sent Events stream instead of a JSON body; they

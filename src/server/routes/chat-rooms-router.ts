@@ -5,18 +5,23 @@ import { config } from "../../config";
 import { ChatRoomWriterCheck } from "../../modules/chat-rooms/application/ChatRoomWriterCheck";
 import { DeleteChatRoomMessage } from "../../modules/chat-rooms/application/DeleteChatRoomMessage";
 import { GetChatRoomHistory } from "../../modules/chat-rooms/application/GetChatRoomHistory";
+import { ListChatRoomReports } from "../../modules/chat-rooms/application/ListChatRoomReports";
 import { GetChatRoomReplay } from "../../modules/chat-rooms/application/GetChatRoomReplay";
 import { PostChatRoomMessage } from "../../modules/chat-rooms/application/PostChatRoomMessage";
+import { ReportChatRoomMessage } from "../../modules/chat-rooms/application/ReportChatRoomMessage";
 import { ChatRooms } from "../../modules/chat-rooms/domain/ChatRoom";
 import { globalChatRoom } from "../../modules/chat-rooms/domain/GlobalChatRoom";
 import { BunRedisChatRoomRateLimiter } from "../../modules/chat-rooms/infrastructure/BunRedisChatRoomRateLimiter";
 import { ChatRoomAccountsPostgresRepository } from "../../modules/chat-rooms/infrastructure/ChatRoomAccountsPostgresRepository";
+import { ChatRoomReportPostgresRepository } from "../../modules/chat-rooms/infrastructure/ChatRoomReportPostgresRepository";
 import { ChatRoomHub } from "../../modules/chat-rooms/infrastructure/ChatRoomHub";
 import {
 	ChatRoomHistorySchema,
 	ChatRoomMessageParamsSchema,
 	ChatRoomMessageSchema,
 	ChatRoomParamsSchema,
+	ChatRoomReportSchema,
+	ChatRoomReportsQuerySchema,
 	PostChatRoomBodySchema,
 } from "../../modules/chat-rooms/infrastructure/ChatRoomSchemas";
 import { ChatRoomStreams } from "../../modules/chat-rooms/infrastructure/ChatRoomStreams";
@@ -40,6 +45,7 @@ export interface ChatRoomsRouterDependencies {
 	readonly history: Runner<GetChatRoomHistory>;
 	readonly post: Runner<PostChatRoomMessage>;
 	readonly remove: Runner<DeleteChatRoomMessage>;
+	readonly report: Runner<ReportChatRoomMessage>;
 	readonly stream: Pick<ChatRoomStreams, "open">;
 }
 
@@ -56,7 +62,7 @@ const STREAM_DESCRIPTION = [
 	"Server-Sent Events of a chat room. Read it with `fetch` (it needs the bearer header), not `EventSource`. Any signed-in account that is not banned may read.",
 	"",
 	"- `event: message`, `id: <messageId>`, data the message (same shape as the history items). The `id` moves the reader's cursor.",
-	'- `event: deleted`, no `id`, data `{"id": <messageId>}`: that message left the room, drop it.',
+	'- `event: deleted`, no `id`, data `{"id": <messageId>}`: an admin removed that message or enough accounts reported it, drop it.',
 	"- `event: reset`, no `id`, data `{}`: the reader may have missed messages; reload with `GET /chat/rooms/{room}/messages`.",
 	"- `: ping` comment every 25 s to keep idle proxies from closing the connection.",
 	"",
@@ -151,6 +157,32 @@ export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
 							},
 						},
 					)
+					.post(
+						"/:room/messages/:id/report",
+						async ({ userId, params, set }) => {
+							await deps.report.run({
+								room: params.room,
+								messageId: params.id,
+								reporterId: userId,
+								now: deps.clock(),
+							});
+							set.status = 204;
+						},
+						{
+							params: ChatRoomMessageParamsSchema,
+							detail: {
+								tags: ["Chat"],
+								summary: "Report a chat room message",
+								description:
+									"Keeps a copy of the message for moderators, since the message itself expires. Reporting the same message twice counts once, and nobody reports their own. Once three different accounts reported it, it leaves the room for everyone and the open streams get a `deleted` event.",
+								security,
+								responses: {
+									204: emptyOk("The report is recorded"),
+									...errorResponses(401, 403, 404, 422),
+								},
+							},
+						},
+					)
 					.get(
 						"/:room/stream",
 						async ({ userId, params, request }) =>
@@ -197,10 +229,58 @@ export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
 	);
 }
 
+export interface AdminChatReportsRouterDependencies {
+	readonly enabled: boolean;
+	readonly authorizer: AdminAuthorizer;
+	readonly list: Runner<ListChatRoomReports>;
+}
+
+const reportExample = {
+	id: 12,
+	room: "global",
+	messageId: 1042,
+	messageAt: "2026-12-30T20:05:00.000Z",
+	body: "anyone up for a duel?",
+	author: { userId: "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", username: "Jaden" },
+	reporter: { userId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", username: "Syrus" },
+	createdAt: "2026-12-30T20:06:10.000Z",
+};
+
+/** Outside `requireUser`, like the other admin routers, so a banned admin token still reads. */
+export function createAdminChatReportsRouter(deps: AdminChatReportsRouterDependencies) {
+	return new Elysia({ prefix: "/admin/chat" })
+		.use(bearer())
+		.onTransform(() => {
+			if (!deps.enabled) throw new NotFoundError("Not found");
+		})
+		.get(
+			"/reports",
+			({ bearer: token, query }) => {
+				deps.authorizer.requireAdmin(token);
+				return deps.list.run(query);
+			},
+			{
+				query: ChatRoomReportsQuerySchema,
+				detail: {
+					tags: ["Chat Admin"],
+					summary: "List chat room reports",
+					description:
+						"Reports on chat room messages, newest first, each with the copy of the message taken when it was reported. One row per reporter: a message reported by three accounts shows three times. Page back with `before` set to the last `id` received. Admins only.",
+					security,
+					responses: {
+						200: jsonOk(t.Array(ChatRoomReportSchema), "A page of reports", [reportExample]),
+						...errorResponses(401, 403, 404, 422),
+					},
+				},
+			},
+		);
+}
+
 const logger = new Pino();
 const rooms = new ChatRooms([globalChatRoom({ cutoff: config.verifiedAccount.cutoff })]);
 const store = new RedisChatRoomStore(redisClient);
 const publisher = new RedisChatRoomPublisher(redisClient);
+const reports = new ChatRoomReportPostgresRepository();
 const writers = new ChatRoomWriterCheck(rooms, new ChatRoomAccountsPostgresRepository());
 
 /**
@@ -223,5 +303,12 @@ export const chatRoomsRouter = createChatRoomsRouter({
 		logger,
 	),
 	remove: new DeleteChatRoomMessage(rooms, store, publisher, logger),
+	report: new ReportChatRoomMessage(rooms, store, reports, publisher, logger),
 	stream: new ChatRoomStreams(chatRoomHub, new GetChatRoomReplay(rooms, store), logger),
+});
+
+export const adminChatReportsRouter = createAdminChatReportsRouter({
+	enabled: config.chatRooms.enabled,
+	authorizer: adminAuthorizer,
+	list: new ListChatRoomReports(reports),
 });

@@ -59,6 +59,15 @@ export class RedisChatRoomStore implements ChatRoomStore {
 		return parseAll(await this.client.send("ZRANGE", [chatRoomMessagesKey(room), "0", "-1"]));
 	}
 
+	async find(room: string, id: number): Promise<ChatRoomMessage | null> {
+		const reply = await this.client.send("ZRANGEBYSCORE", [
+			chatRoomMessagesKey(room),
+			String(id),
+			String(id),
+		]);
+		return parseAll(reply)[0] ?? null;
+	}
+
 	async remove(room: string, id: number): Promise<boolean> {
 		const removed = await this.client.send("ZREMRANGEBYSCORE", [
 			chatRoomMessagesKey(room),

@@ -72,4 +72,15 @@ describe("RedisChatRoomStore", () => {
 		expect(await client({}).store.lastId("global")).toBe(0);
 		expect(held.send.mock.calls[0]).toEqual(["GET", ["chat:room:global:seq"]]);
 	});
+
+	it("finds a message by its id score, or nothing", async () => {
+		const held = client({ ZRANGEBYSCORE: [member(5)] });
+
+		expect((await held.store.find("global", 5))?.id).toBe(5);
+		expect(await client({ ZRANGEBYSCORE: [] }).store.find("global", 5)).toBeNull();
+		expect(held.send.mock.calls[0]).toEqual([
+			"ZRANGEBYSCORE",
+			["chat:room:global:messages", "5", "5"],
+		]);
+	});
 });
