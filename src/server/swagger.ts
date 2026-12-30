@@ -43,6 +43,10 @@ const TAGS = [
 			"Short arenas: register with a deck, get paired continuously by score, standings and season ranking",
 	},
 	{
+		name: "Chat",
+		description: "Public chat rooms whose messages last a day",
+	},
+	{
 		name: "Push Notifications",
 		description: "Web Push keys and the browser subscriptions that receive tournament calls",
 	},
@@ -97,7 +101,7 @@ const TAG_GROUPS = [
 	},
 	{ name: "Ranked", tags: ["Leaderboard", "Ranked", "Statistics", "Ban Lists", "Achievements"] },
 	{ name: "Decks", tags: ["Community Decks", "My Decks"] },
-	{ name: "Play", tags: ["Lightning"] },
+	{ name: "Play", tags: ["Lightning", "Chat"] },
 	{ name: "Cosmetics", tags: ["Cosmetics"] },
 	{ name: "Rewards", tags: ["Rewards", "Donations"] },
 	{

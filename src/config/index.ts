@@ -184,6 +184,7 @@ export const config = {
 		],
 	},
 	annulment: { enabled: process.env.ANNULMENT_ENABLED === "true" },
+	chatRooms: { enabled: process.env.CHAT_ROOMS_ENABLED === "true" },
 	// Must match the duel server's VERIFIED_ACCOUNT_CUTOFF, or the API and the game
 	// would disagree on which accounts are verified.
 	verifiedAccount: {
