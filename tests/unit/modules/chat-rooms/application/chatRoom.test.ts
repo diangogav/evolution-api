@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { DeleteChatRoomMessage } from "../../../../../src/modules/chat-rooms/application/DeleteChatRoomMessage";
+import { GetChatRoomReplay } from "../../../../../src/modules/chat-rooms/application/GetChatRoomReplay";
 import { GetChatRoomHistory } from "../../../../../src/modules/chat-rooms/application/GetChatRoomHistory";
 import { PostChatRoomMessage } from "../../../../../src/modules/chat-rooms/application/PostChatRoomMessage";
 import { CHAT_ROOM_RATE_MAX_MESSAGES } from "../../../../../src/modules/chat-rooms/domain/ChatRoom";
@@ -20,8 +21,15 @@ function build() {
 	return {
 		...world,
 		history: new GetChatRoomHistory(world.store, world.writers),
-		post: new PostChatRoomMessage(world.writers, world.store, world.limiter),
-		remove: new DeleteChatRoomMessage(world.rooms, world.store, world.logger),
+		post: new PostChatRoomMessage(
+			world.writers,
+			world.store,
+			world.limiter,
+			world.publisher,
+			world.logger,
+		),
+		remove: new DeleteChatRoomMessage(world.rooms, world.store, world.publisher, world.logger),
+		replay: new GetChatRoomReplay(world.rooms, world.store),
 	};
 }
 
@@ -40,6 +48,18 @@ describe("PostChatRoomMessage", () => {
 			body: "hi",
 			createdAt: NOW.toISOString(),
 		});
+		expect(app.publisher.events).toEqual([{ type: "message", room: "global", message: view }]);
+	});
+
+	it("keeps the message when the fan-out fails, and logs it", async () => {
+		const app = build();
+		app.publisher.fail = true;
+
+		const view = await say(app, "hi");
+
+		expect(view.id).toBe(1);
+		expect(await app.store.all("global")).toHaveLength(1);
+		expect(app.logs.error[0]).toContain("could not publish message 1");
 	});
 
 	it("refuses an unverified account in the global room, with the reason", async () => {
@@ -152,7 +172,23 @@ describe("DeleteChatRoomMessage", () => {
 
 		expect(await app.store.all("global")).toHaveLength(0);
 		expect(await app.store.all("side")).toHaveLength(1);
-		expect(app.logs).toEqual(["Chat room global: message 1 deleted by admin admin"]);
+		expect(app.logs.info).toEqual(["Chat room global: message 1 deleted by admin admin"]);
+		expect(app.publisher.events[app.publisher.events.length - 1]).toEqual({
+			type: "deleted",
+			room: "global",
+			id: 1,
+		});
+	});
+
+	it("still removes the message when the fan-out fails", async () => {
+		const app = build();
+		await say(app, "bad");
+		app.publisher.fail = true;
+
+		await app.remove.run({ room: "global", messageId: 1, adminUserId: "admin" });
+
+		expect(await app.store.all("global")).toHaveLength(0);
+		expect(app.logs.error[0]).toContain("could not publish the deletion of 1");
 	});
 
 	it("answers not found for a message already gone and for an unknown room", async () => {
@@ -164,5 +200,57 @@ describe("DeleteChatRoomMessage", () => {
 		await expect(
 			app.remove.run({ room: "nowhere", messageId: 1, adminUserId: "admin" }),
 		).rejects.toThrow(NotFoundError);
+	});
+});
+
+describe("GetChatRoomReplay", () => {
+	const replay = (app: ReturnType<typeof build>, afterId: number | null, now = NOW) =>
+		app.replay.run({ room: "global", afterId, now });
+
+	it("returns what followed the cursor, oldest first, and nothing of other rooms", async () => {
+		const app = build();
+		for (const body of ["one", "two", "three"]) await say(app, body);
+		await say(app, "elsewhere", NOW, "side");
+
+		const { messages, truncated } = await replay(app, 1);
+
+		expect(messages.map((message) => message.body)).toEqual(["two", "three"]);
+		expect(truncated).toBe(false);
+	});
+
+	it("has nothing to replay without a cursor or at the newest message", async () => {
+		const app = build();
+		await say(app, "one");
+
+		expect(await replay(app, null)).toEqual({ messages: [], truncated: false });
+		expect(await replay(app, 1)).toEqual({ messages: [], truncated: false });
+	});
+
+	it("asks for a reload when messages after the cursor are gone", async () => {
+		const app = build();
+		for (const body of ["one", "two", "three"]) await say(app, body);
+		await app.remove.run({ room: "global", messageId: 1, adminUserId: "admin" });
+		await app.remove.run({ room: "global", messageId: 2, adminUserId: "admin" });
+
+		expect(await replay(app, 0)).toEqual({ messages: [], truncated: true });
+		expect((await replay(app, 2)).truncated).toBe(false);
+	});
+
+	it("asks for a reload when everything expired, and when the id counter started over", async () => {
+		const app = build();
+		await say(app, "one");
+		await say(app, "two");
+
+		expect((await replay(app, 1, minutesAfter(25 * 60))).truncated).toBe(true);
+		app.store.loseCounter("global");
+		expect(await replay(app, 2)).toEqual({ messages: [], truncated: true });
+	});
+
+	it("answers not found for an unknown room, cursor or not", async () => {
+		const app = build();
+
+		await expect(app.replay.run({ room: "nowhere", afterId: null, now: NOW })).rejects.toThrow(
+			NotFoundError,
+		);
 	});
 });

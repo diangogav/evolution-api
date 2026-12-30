@@ -64,4 +64,12 @@ describe("RedisChatRoomStore", () => {
 			["chat:room:global:messages", "5", "5"],
 		]);
 	});
+
+	it("reads the last id from the room's counter, 0 when it is missing", async () => {
+		const held = client({ GET: "42" });
+
+		expect(await held.store.lastId("global")).toBe(42);
+		expect(await client({}).store.lastId("global")).toBe(0);
+		expect(held.send.mock.calls[0]).toEqual(["GET", ["chat:room:global:seq"]]);
+	});
 });

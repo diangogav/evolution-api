@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-	formatSseComment,
-	formatSseEvent,
-} from "../../../../../src/modules/lightning/infrastructure/formatSseEvent";
+import { formatSseComment, formatSseEvent } from "../../../../src/shared/sse/formatSseEvent";
 
 describe("formatSseEvent", () => {
 	it("writes the event name, the id and the data, ending with a blank line", () => {

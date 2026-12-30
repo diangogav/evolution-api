@@ -1,15 +1,17 @@
 import { NotFoundError } from "../../../shared/errors/NotFoundError";
 import type { Logger } from "../../../shared/logger/domain/Logger";
-import type { ChatRooms, ChatRoomStore } from "../domain/ChatRoom";
+import type { ChatRoomPublisher, ChatRooms, ChatRoomStore } from "../domain/ChatRoom";
+import { errorMessage } from "./ChatRoomWriterCheck";
 
 export type DeleteChatRoomMessageInput = { room: string; messageId: number; adminUserId: string };
 
-/** An admin takes a message out of a room. */
+/** An admin takes a message out of a room and every open stream of the room drops it. */
 export class DeleteChatRoomMessage {
 	constructor(
 		private readonly rooms: Pick<ChatRooms, "find">,
 		private readonly store: Pick<ChatRoomStore, "remove">,
-		private readonly logger: Pick<Logger, "info">,
+		private readonly publisher: ChatRoomPublisher,
+		private readonly logger: Pick<Logger, "error" | "info">,
 	) {}
 
 	async run(input: DeleteChatRoomMessageInput): Promise<void> {
@@ -20,5 +22,12 @@ export class DeleteChatRoomMessage {
 		this.logger.info(
 			`Chat room ${input.room}: message ${input.messageId} deleted by admin ${input.adminUserId}`,
 		);
+		try {
+			await this.publisher.publish({ type: "deleted", room: input.room, id: input.messageId });
+		} catch (error) {
+			this.logger.error(
+				`Chat room ${input.room} could not publish the deletion of ${input.messageId}: ${errorMessage(error)}`,
+			);
+		}
 	}
 }

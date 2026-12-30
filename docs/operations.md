@@ -117,7 +117,7 @@ knows the new ref until the others restart; the others keep signing it, which is
 | Name | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `ANNULMENT_ENABLED` | Optional | `false` | Only the literal string `"true"` enables it. Gates the annulment/reinstatement use cases; see [Operational notes](#operational-notes) and [domain/match-annulment.md](domain/match-annulment.md). |
-| `CHAT_ROOMS_ENABLED` | Optional | `false` | Only the literal string `"true"` enables it. Off, every `/chat/rooms` route answers 404. Messages live in Redis for a day (`chat:room:<room>:*` keys). |
+| `CHAT_ROOMS_ENABLED` | Optional | `false` | Only the literal string `"true"` enables it. Off, every `/chat/rooms` route answers 404. Messages live in Redis for a day (`chat:room:<room>:*` keys) and live events travel on the `chat:rooms` pub/sub channel. The proxy in front of the API must not buffer `/chat/rooms/{room}/stream`. |
 
 ### Rewards worker
 

@@ -13,7 +13,7 @@ export const ChatRoomMessageParamsSchema = t.Object({
 });
 
 export const ChatRoomMessageSchema = t.Object({
-	id: t.Integer({ description: "Strictly increasing within the room" }),
+	id: t.Integer({ description: "Strictly increasing within the room; also the SSE event id" }),
 	author: t.Object({
 		userId: t.String(),
 		username: t.String(),

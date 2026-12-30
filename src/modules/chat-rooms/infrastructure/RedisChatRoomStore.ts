@@ -8,7 +8,7 @@ import {
 	type NewChatRoomMessage,
 } from "../domain/ChatRoomMessage";
 
-/** Never expires, so a room's ids keep growing across quiet days. */
+/** Never expires, so a room's ids keep growing across quiet days and stream cursors stay valid. */
 export const chatRoomSequenceKey = (room: string) => `chat:room:${room}:seq`;
 /** A sorted set scored by message id, whose members are the messages as JSON. */
 export const chatRoomMessagesKey = (room: string) => `chat:room:${room}:messages`;
@@ -66,6 +66,12 @@ export class RedisChatRoomStore implements ChatRoomStore {
 			String(id),
 		]);
 		return Number(removed) > 0;
+	}
+
+	async lastId(room: string): Promise<number> {
+		const reply = await this.client.send("GET", [chatRoomSequenceKey(room)]);
+		const value = Number(reply ?? 0);
+		return Number.isFinite(value) ? value : 0;
 	}
 }
 

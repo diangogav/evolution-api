@@ -50,7 +50,7 @@ Modules that exist today (`src/modules/*`):
 | `event-run` | Seasonal event gauntlets: the event catalog, runs, event duels and their worker. |
 | `economy-stats` | Essence earned and spent by kind and day, balances and holders, store sales and top buyers, for the backoffice. |
 | `event-stats` | Per-event run, wave, deck and player stats for the backoffice. |
-| `chat-rooms` | Public chat rooms (one today, `global`): messages posted over HTTP and kept for a day in Redis, with a rule per room for who writes; gated by `CHAT_ROOMS_ENABLED`. |
+| `chat-rooms` | Public chat rooms (one today, `global`): messages posted over HTTP, kept for a day in Redis and read as an SSE stream fanned out through one Redis pub/sub channel, with a rule per room for who writes; gated by `CHAT_ROOMS_ENABLED`. |
 | `lightning` | Lightning tournaments: short arenas that pair idle players continuously by score, or Swiss rounds (see `design/lightning-swiss.md`), one reserved duel per pairing, with standings, season ranking and prizes, and their worker (see `design/lightning-tournaments.md`); and a chat per tournament, posted over HTTP and read as an SSE stream fanned out through Redis pub/sub (see `design/lightning-chat.md`). |
 | `loadout` | A player's equipped cosmetics — own view and public view. |
 | `match` | Match history retrieval. |
@@ -291,7 +291,7 @@ Env var names only — never read `.env` values, only `src/config/index.ts`.
 | --- | --- | --- |
 | Email (Resend) | Sends password-reset and account emails from `user-router.ts` (`ResendEmailSender`, `src/shared/email/infrastructure/ResendEmailSender.ts`). | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
 | R2 (Cloudflare) | Signs URLs and stores cosmetic asset files (`src/modules/assets/infrastructure/createR2AssetUrlSigner.ts`, `createR2CosmeticAssetStorage.ts`). | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_SIGNED_URL_TTL` |
-| Redis | Backs ranked game tickets (`src/modules/ticket/infrastructure/BunRedisRankedTicketRepository.ts`), duel reservations (`src/modules/reserved-duel/infrastructure/BunRedisReservationStore.ts`) the chat room messages and rate limit (`src/modules/chat-rooms/infrastructure/RedisChatRoomStore.ts`), and the lightning chat rate limit and fan-out; the chat subscriptions use a second connection per instance (`src/modules/lightning/infrastructure/LightningChatHub.ts`). | `REDIS_URL` |
+| Redis | Backs ranked game tickets (`src/modules/ticket/infrastructure/BunRedisRankedTicketRepository.ts`), duel reservations (`src/modules/reserved-duel/infrastructure/BunRedisReservationStore.ts`) the chat room messages and rate limit (`src/modules/chat-rooms/infrastructure/RedisChatRoomStore.ts`), and the lightning chat rate limit and fan-out; the chat subscriptions use a second connection per instance (`src/modules/lightning/infrastructure/LightningChatHub.ts`), and the chat room streams a third (`src/modules/chat-rooms/infrastructure/ChatRoomHub.ts`), each opened on its first stream. | `REDIS_URL` |
 
 ## Swagger and the OpenAPI ratchet
 

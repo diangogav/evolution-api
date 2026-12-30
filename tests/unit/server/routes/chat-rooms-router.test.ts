@@ -1,6 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import { Elysia } from "elysia";
 
+import type {
+	ChatRoomReplay,
+	GetChatRoomReplayInput,
+} from "../../../../src/modules/chat-rooms/application/GetChatRoomReplay";
+import {
+	ChatRoomHub,
+	type ChatRoomSubscriberClient,
+} from "../../../../src/modules/chat-rooms/infrastructure/ChatRoomHub";
+import { ChatRoomStreams } from "../../../../src/modules/chat-rooms/infrastructure/ChatRoomStreams";
 import { createRequireUser } from "../../../../src/server/auth/requireUser";
 import {
 	type ChatRoomsRouterDependencies,
@@ -20,6 +29,37 @@ const message = {
 	createdAt: "2026-12-30T20:05:00.000Z",
 };
 
+const view = (id: number) => ({ ...message, id, body: `message ${id}` });
+const CHANNEL = "chat:rooms";
+
+class FakeSubscriber implements ChatRoomSubscriberClient {
+	onconnect: (() => void) | null = null;
+	onclose: ((error: Error) => void) | null = null;
+	private connected = false;
+	private readonly handlers = new Map<string, (message: string, channel: string) => void>();
+
+	async subscribe(channel: string, listener: (message: string, channel: string) => void) {
+		if (!this.connected) {
+			this.connected = true;
+			this.onconnect?.();
+		}
+		this.handlers.set(channel, listener);
+		return 1;
+	}
+
+	async unsubscribe(channel: string) {
+		this.handlers.delete(channel);
+	}
+
+	close() {
+		this.handlers.clear();
+	}
+
+	deliver(payload: unknown) {
+		this.handlers.get(CHANNEL)?.(JSON.stringify(payload), CHANNEL);
+	}
+}
+
 type Call = { useCase: string; input: unknown };
 
 function buildApp(enabled = true) {
@@ -35,6 +75,20 @@ function buildApp(enabled = true) {
 			return answers[useCase]();
 		}) as never,
 	});
+	const subscriber = new FakeSubscriber();
+	const hub = new ChatRoomHub({ error: () => undefined }, () => subscriber);
+	const replay = {
+		answer: { messages: [], truncated: false } as ChatRoomReplay,
+		/** Runs while the replay is being read, as live events arriving mid-replay would. */
+		during: (): void => undefined,
+		async run(input: GetChatRoomReplayInput) {
+			calls.push({ useCase: "replay", input });
+			if (input.room !== "global") throw new NotFoundError(`Chat room ${input.room} not found`);
+			if (input.afterId === null) return { messages: [], truncated: false };
+			replay.during();
+			return replay.answer;
+		},
+	};
 	const deps: ChatRoomsRouterDependencies = {
 		enabled,
 		authorizer: {
@@ -53,13 +107,25 @@ function buildApp(enabled = true) {
 		history: record("history"),
 		post: record("post"),
 		remove: record("remove"),
+		stream: new ChatRoomStreams(
+			hub,
+			replay,
+			{ error: () => undefined },
+			{ settleTimeoutMs: 50, repeat: () => () => undefined },
+		),
 	};
 	const app = new Elysia().onError(mapDomainErrorStatus).use(createChatRoomsRouter(deps));
-	return { app, calls, answers };
+	return { app, calls, answers, hub, subscriber, replay };
 }
 
-function send(method: string, path: string, token?: string, body?: unknown) {
-	const headers: Record<string, string> = {};
+function send(
+	method: string,
+	path: string,
+	token?: string,
+	body?: unknown,
+	extra: Record<string, string> = {},
+) {
+	const headers: Record<string, string> = { ...extra };
 	if (token) headers.authorization = `Bearer ${token}`;
 	if (body !== undefined) headers["content-type"] = "application/json";
 	return new Request(`http://localhost/chat/rooms${path}`, {
@@ -160,9 +226,118 @@ describe("chat rooms router", () => {
 			app.handle(send("GET", "/global/messages", "u-1")),
 			app.handle(send("POST", "/global/messages", "u-1", { body: "x".repeat(201) })),
 			app.handle(send("DELETE", "/global/messages/7", "admin-token")),
+			app.handle(send("GET", "/global/stream", "u-1")),
 		]);
 
-		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404]);
+		expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
 		expect(calls).toEqual([]);
+	});
+});
+
+/** Reads the stream until `until` holds for the text so far, or fails after a short wait. */
+async function readUntil(
+	reader: ReadableStreamDefaultReader<Uint8Array>,
+	until: (text: string) => boolean,
+	state: { text: string },
+) {
+	const decoder = new TextDecoder();
+	const deadline = Date.now() + 1000;
+	while (!until(state.text)) {
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) throw new Error(`Stream never matched; got: ${state.text}`);
+		const chunk = await Promise.race([
+			reader.read(),
+			Bun.sleep(remaining).then(() => ({ done: true, value: undefined })),
+		]);
+		if (chunk.done) throw new Error(`Stream ended; got: ${state.text}`);
+		state.text += decoder.decode(chunk.value, { stream: true });
+	}
+	return state.text;
+}
+
+const frame = (id: number) => `event: message\nid: ${id}\ndata: ${JSON.stringify(view(id))}\n\n`;
+const live = (id: number, room = "global") => ({ type: "message", room, message: view(id) });
+const OPEN = ": open\n\n";
+
+describe("chat rooms router — stream", () => {
+	it("answers 401, 403 and 404 before opening, without holding a stream", async () => {
+		const { app, hub } = buildApp();
+
+		expect((await app.handle(send("GET", "/global/stream"))).status).toBe(401);
+		expect((await app.handle(send("GET", "/global/stream", "banned"))).status).toBe(403);
+		expect((await app.handle(send("GET", "/nowhere/stream", "u-1"))).status).toBe(404);
+		expect(hub.listenerCount()).toBe(0);
+	});
+
+	it("opens an unbuffered event stream and, without Last-Event-ID, sends only the live events of its room", async () => {
+		const { app, calls, subscriber } = buildApp();
+
+		const response = await app.handle(send("GET", "/global/stream", "u-1"));
+		const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+		subscriber.deliver(live(4, "side"));
+		subscriber.deliver(live(5));
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toStartWith("text/event-stream");
+		expect(response.headers.get("cache-control")).toBe("no-cache");
+		expect(response.headers.get("x-accel-buffering")).toBe("no");
+		expect(await readUntil(reader, (text) => text.includes("id: 5"), { text: "" })).toBe(
+			`${OPEN}${frame(5)}`,
+		);
+		expect(calls).toEqual([
+			{ useCase: "replay", input: { room: "global", afterId: null, now: NOW } },
+		]);
+		await reader.cancel();
+	});
+
+	it("replays after Last-Event-ID, then the live events it held back, without repeats", async () => {
+		const { app, subscriber, replay } = buildApp();
+		replay.answer = { messages: [view(11), view(12)], truncated: false };
+		replay.during = () => {
+			subscriber.deliver(live(12));
+			subscriber.deliver({ type: "deleted", room: "global", id: 11 });
+			subscriber.deliver(live(13));
+		};
+
+		const response = await app.handle(
+			send("GET", "/global/stream", "u-1", undefined, { "Last-Event-ID": "10" }),
+		);
+		const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+		const text = await readUntil(reader, (seen) => seen.includes("id: 13"), { text: "" });
+
+		expect(text).toBe(
+			`${OPEN}${frame(11)}${frame(12)}event: deleted\ndata: {"id":11}\n\n${frame(13)}`,
+		);
+		await reader.cancel();
+	});
+
+	it("sends reset when the room no longer holds what followed the cursor", async () => {
+		const { app, replay } = buildApp();
+		replay.answer = { messages: [], truncated: true };
+
+		const response = await app.handle(
+			send("GET", "/global/stream", "u-1", undefined, { "Last-Event-ID": "3" }),
+		);
+		const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+
+		expect(await readUntil(reader, (seen) => seen.includes("reset"), { text: "" })).toBe(
+			`${OPEN}event: reset\ndata: {}\n\n`,
+		);
+		await reader.cancel();
+	});
+
+	it("refuses an account's fourth stream and frees the place when a reader leaves", async () => {
+		const { app, hub } = buildApp();
+		const open = () => app.handle(send("GET", "/global/stream", "u-1"));
+
+		const first = await open();
+		await open();
+		await open();
+		expect((await open()).status).toBe(429);
+
+		await (first.body as ReadableStream<Uint8Array>).cancel();
+		expect(hub.listenerCountOf("u-1")).toBe(2);
+		expect((await open()).status).toBe(200);
+		hub.close();
 	});
 });

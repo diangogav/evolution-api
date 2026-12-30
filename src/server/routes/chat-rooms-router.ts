@@ -1,15 +1,17 @@
 import { bearer } from "@elysiajs/bearer";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 
 import { config } from "../../config";
 import { ChatRoomWriterCheck } from "../../modules/chat-rooms/application/ChatRoomWriterCheck";
 import { DeleteChatRoomMessage } from "../../modules/chat-rooms/application/DeleteChatRoomMessage";
 import { GetChatRoomHistory } from "../../modules/chat-rooms/application/GetChatRoomHistory";
+import { GetChatRoomReplay } from "../../modules/chat-rooms/application/GetChatRoomReplay";
 import { PostChatRoomMessage } from "../../modules/chat-rooms/application/PostChatRoomMessage";
 import { ChatRooms } from "../../modules/chat-rooms/domain/ChatRoom";
 import { globalChatRoom } from "../../modules/chat-rooms/domain/GlobalChatRoom";
 import { BunRedisChatRoomRateLimiter } from "../../modules/chat-rooms/infrastructure/BunRedisChatRoomRateLimiter";
 import { ChatRoomAccountsPostgresRepository } from "../../modules/chat-rooms/infrastructure/ChatRoomAccountsPostgresRepository";
+import { ChatRoomHub } from "../../modules/chat-rooms/infrastructure/ChatRoomHub";
 import {
 	ChatRoomHistorySchema,
 	ChatRoomMessageParamsSchema,
@@ -17,6 +19,8 @@ import {
 	ChatRoomParamsSchema,
 	PostChatRoomBodySchema,
 } from "../../modules/chat-rooms/infrastructure/ChatRoomSchemas";
+import { ChatRoomStreams } from "../../modules/chat-rooms/infrastructure/ChatRoomStreams";
+import { RedisChatRoomPublisher } from "../../modules/chat-rooms/infrastructure/RedisChatRoomPublisher";
 import { RedisChatRoomStore } from "../../modules/chat-rooms/infrastructure/RedisChatRoomStore";
 import { NotFoundError } from "../../shared/errors/NotFoundError";
 import { Pino } from "../../shared/logger/infrastructure/Pino";
@@ -36,6 +40,7 @@ export interface ChatRoomsRouterDependencies {
 	readonly history: Runner<GetChatRoomHistory>;
 	readonly post: Runner<PostChatRoomMessage>;
 	readonly remove: Runner<DeleteChatRoomMessage>;
+	readonly stream: Pick<ChatRoomStreams, "open">;
 }
 
 const security = [{ bearerAuth: [] }];
@@ -46,6 +51,17 @@ const messageExample = {
 	body: "anyone up for a duel?",
 	createdAt: "2026-12-30T20:05:00.000Z",
 };
+
+const STREAM_DESCRIPTION = [
+	"Server-Sent Events of a chat room. Read it with `fetch` (it needs the bearer header), not `EventSource`. Any signed-in account that is not banned may read.",
+	"",
+	"- `event: message`, `id: <messageId>`, data the message (same shape as the history items). The `id` moves the reader's cursor.",
+	'- `event: deleted`, no `id`, data `{"id": <messageId>}`: that message left the room, drop it.',
+	"- `event: reset`, no `id`, data `{}`: the reader may have missed messages; reload with `GET /chat/rooms/{room}/messages`.",
+	"- `: ping` comment every 25 s to keep idle proxies from closing the connection.",
+	"",
+	"With a `Last-Event-ID` header (a message id) the stream first replays the messages after it that the room still holds, oldest first, then live events, without gaps or duplicates; when the room no longer holds what followed that id it sends `reset` instead. Without it only live events are sent: load the history first. An account holds at most 3 open streams per instance and an instance at most 2,000; beyond that the API answers 429.",
+].join("\n");
 
 /** Chat rooms: public channels whose messages live a day in Redis. */
 export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
@@ -100,7 +116,7 @@ export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
 								tags: ["Chat"],
 								summary: "Write in a chat room",
 								description:
-									"Posts a message to the room. In `global` only verified accounts (confirmed email, linked Discord, or registered before the verification cutoff) may write. The body is trimmed and must keep 1-200 characters, without control characters or links (`http://`, `https://`, `www.`). At most 5 messages per 10 s per account and room. The message disappears after 24 hours.",
+									"Posts a message to the room and pushes it to every open stream of the room. In `global` only verified accounts (confirmed email, linked Discord, or registered before the verification cutoff) may write. The body is trimmed and must keep 1-200 characters, without control characters or links (`http://`, `https://`, `www.`). At most 5 messages per 10 s per account and room. The message disappears after 24 hours.",
 								security,
 								responses: {
 									201: jsonOk(ChatRoomMessageSchema, "The stored message", messageExample),
@@ -125,11 +141,54 @@ export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
 							detail: {
 								tags: ["Chat"],
 								summary: "Remove a chat room message (admin)",
-								description: "Takes the message out of the room. Admins only.",
+								description:
+									"Takes the message out of the room and pushes a `deleted` event to every open stream of the room. Admins only.",
 								security,
 								responses: {
 									204: emptyOk("The message is gone"),
 									...errorResponses(401, 403, 404, 422),
+								},
+							},
+						},
+					)
+					.get(
+						"/:room/stream",
+						async ({ userId, params, request }) =>
+							deps.stream.open({
+								room: params.room,
+								userId,
+								lastEventId: request.headers.get("last-event-id"),
+								now: deps.clock(),
+								signal: request.signal,
+							}),
+						{
+							params: ChatRoomParamsSchema,
+							detail: {
+								tags: ["Chat"],
+								summary: "Stream a chat room",
+								description: STREAM_DESCRIPTION,
+								security,
+								parameters: [
+									{
+										name: "Last-Event-ID",
+										in: "header",
+										required: false,
+										description:
+											"The last message id the client holds; the stream replays what follows it",
+										schema: { type: "string" },
+									},
+								],
+								responses: {
+									200: {
+										description: "An open event stream",
+										content: {
+											"text/event-stream": {
+												schema: t.String({ description: "Server-Sent Events, UTF-8" }),
+												example: `event: message\nid: 1042\ndata: ${JSON.stringify(messageExample)}\n\nevent: deleted\ndata: {"id":1041}\n\n: ping\n\n`,
+											},
+										},
+									},
+									...errorResponses(401, 403, 404, 422, 429),
 								},
 							},
 						},
@@ -138,9 +197,17 @@ export function createChatRoomsRouter(deps: ChatRoomsRouterDependencies) {
 	);
 }
 
+const logger = new Pino();
 const rooms = new ChatRooms([globalChatRoom({ cutoff: config.verifiedAccount.cutoff })]);
 const store = new RedisChatRoomStore(redisClient);
+const publisher = new RedisChatRoomPublisher(redisClient);
 const writers = new ChatRoomWriterCheck(rooms, new ChatRoomAccountsPostgresRepository());
+
+/**
+ * The one chat rooms hub of this process: it holds the Redis subscriber connection (opened
+ * on the first stream) and every local stream.
+ */
+export const chatRoomHub = new ChatRoomHub(logger);
 
 export const chatRoomsRouter = createChatRoomsRouter({
 	enabled: config.chatRooms.enabled,
@@ -148,6 +215,13 @@ export const chatRoomsRouter = createChatRoomsRouter({
 	authorizer: adminAuthorizer,
 	clock: () => new Date(),
 	history: new GetChatRoomHistory(store, writers),
-	post: new PostChatRoomMessage(writers, store, new BunRedisChatRoomRateLimiter(redisClient)),
-	remove: new DeleteChatRoomMessage(rooms, store, new Pino()),
+	post: new PostChatRoomMessage(
+		writers,
+		store,
+		new BunRedisChatRoomRateLimiter(redisClient),
+		publisher,
+		logger,
+	),
+	remove: new DeleteChatRoomMessage(rooms, store, publisher, logger),
+	stream: new ChatRoomStreams(chatRoomHub, new GetChatRoomReplay(rooms, store), logger),
 });
