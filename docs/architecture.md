@@ -41,6 +41,7 @@ Modules that exist today (`src/modules/*`):
 | `assets` | Signed URLs and storage for cosmetic asset files, backed by R2. |
 | `auth` | Login use case and its request/response schemas. |
 | `activity-stats` | Daily, weekly and monthly server activity (new users, active players, ranked/unranked/EvoDuel matches, per ban list) for the backoffice. |
+| `bot-catalog` | The duel bots of evolution-assets `bots/catalog.json`, read over HTTP and cached for ten minutes: the roster of names that tells a bot from a guest in a match row. |
 | `advent-stats` | Per door and per player progress of an advent calendar, its duel outcomes and the essence it paid and charged, for the backoffice. |
 | `ban-list` | Ban list catalog and grouping by format. |
 | `catalog` | Cosmetics catalog: listing, admin listing, publishing, seeding standard cosmetics. |

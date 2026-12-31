@@ -1,4 +1,4 @@
-import { isWindBotName } from "./WindBotRoster";
+import type { BotRoster } from "../../bot-catalog";
 
 export const RIVAL_KINDS = ["account", "bot", "unregistered"] as const;
 export type RivalKind = (typeof RIVAL_KINDS)[number];
@@ -58,7 +58,7 @@ export interface PlayerMatch {
 	readonly client: MatchClient;
 }
 
-export function classifyRival(side: MatchSide): Rival {
+export function classifyRival(side: MatchSide, bots: BotRoster): Rival {
 	const name = side.names.join(" & ");
 	if (side.ids.length > 0) {
 		return {
@@ -68,23 +68,30 @@ export function classifyRival(side: MatchSide): Rival {
 		};
 	}
 	const sentNoClient = side.clients.every((client) => client === "");
-	const isBot = sentNoClient && side.names.length > 0 && side.names.every(isWindBotName);
+	const isBot = sentNoClient && side.names.length > 0 && side.names.every((name) => bots.has(name));
 	return { name, userId: null, kind: isBot ? "bot" : "unregistered" };
 }
 
-export function rankedMatch(record: RankedRecord): PlayerMatch {
+export function rankedMatch(record: RankedRecord, bots: BotRoster): PlayerMatch {
 	return {
 		at: record.at,
 		ranked: true,
 		banListName: record.banListName,
-		rival: classifyRival({ names: record.opponentNames, ids: record.opponentIds, clients: [] }),
+		rival: classifyRival(
+			{ names: record.opponentNames, ids: record.opponentIds, clients: [] },
+			bots,
+		),
 		won: record.won,
 		client: record.client === "evoduel" ? "evoduel" : "classic",
 	};
 }
 
 /** The match from the given player's side, or null when the player is not in it. */
-export function unrankedMatch(record: UnrankedRecord, player: PlayerIdentity): PlayerMatch | null {
+export function unrankedMatch(
+	record: UnrankedRecord,
+	player: PlayerIdentity,
+	bots: BotRoster,
+): PlayerMatch | null {
 	const team0: MatchSide = {
 		names: record.playerNames,
 		ids: record.playerIds,
@@ -103,7 +110,7 @@ export function unrankedMatch(record: UnrankedRecord, player: PlayerIdentity): P
 		at: record.at,
 		ranked: false,
 		banListName: record.banListName,
-		rival: classifyRival(other),
+		rival: classifyRival(other, bots),
 		won: record.winnerTeam === team,
 		client: own.clients.includes("evoduel") ? "evoduel" : "classic",
 	};

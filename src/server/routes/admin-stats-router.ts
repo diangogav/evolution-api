@@ -16,6 +16,7 @@ import {
 	HourlyActivitySchema,
 } from "../../modules/activity-stats/infrastructure/ActivityStatsSchemas";
 import { type AdminAuthorizer, adminAuthorizer } from "../auth/AdminAuthorizer";
+import { loadBotRoster } from "../composition/botRoster";
 import { errorResponses, jsonOk } from "../openapi/responses";
 
 export interface AdminStatsRouterDependencies {
@@ -160,7 +161,7 @@ export function createAdminStatsRouter(deps: AdminStatsRouterDependencies) {
 		);
 }
 
-const activityInsights = new ActivityInsightsPostgresRepository();
+const activityInsights = new ActivityInsightsPostgresRepository(loadBotRoster);
 
 export const adminStatsRouter = createAdminStatsRouter({
 	authorizer: adminAuthorizer,

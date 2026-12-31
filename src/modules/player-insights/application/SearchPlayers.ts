@@ -1,4 +1,5 @@
 import { InvalidArgumentError } from "../../../shared/errors/InvalidArgumentError";
+import type { LoadBotRoster } from "../../bot-catalog";
 import { isVerifiedAccount } from "../../user";
 import type { PlayerInsightsRepository } from "../domain/PlayerInsightsRepository";
 import {
@@ -8,7 +9,6 @@ import {
 	SEARCH_QUERY_LENGTH,
 	UNREGISTERED_SEARCH_DAYS,
 } from "../domain/PlayerSearch";
-import { isWindBotName } from "../domain/WindBotRoster";
 
 const DAY_MS = 86_400_000;
 
@@ -34,6 +34,7 @@ export class SearchPlayers {
 	constructor(
 		private readonly repository: PlayerInsightsRepository,
 		private readonly verifiedCutoff: Date | null,
+		private readonly loadBotRoster: Pick<LoadBotRoster, "run">,
 	) {}
 
 	async run(input: SearchPlayersInput): Promise<SearchPlayersResult> {
@@ -46,9 +47,10 @@ export class SearchPlayers {
 		const pattern = containsPattern(query);
 		const since = new Date(input.now.getTime() - UNREGISTERED_SEARCH_DAYS * DAY_MS);
 		// Bots are filtered after the query, so it asks for twice the room.
-		const [accounts, unregistered] = await Promise.all([
+		const [accounts, unregistered, bots] = await Promise.all([
 			this.repository.searchAccounts(pattern, SEARCH_LIMIT),
 			this.repository.searchUnregistered(pattern, since, SEARCH_LIMIT * 2),
+			this.loadBotRoster.run(),
 		]);
 
 		return {
@@ -62,7 +64,7 @@ export class SearchPlayers {
 				matchedPreviousName: account.matchedPreviousName,
 			})),
 			unregistered: unregistered
-				.filter((hit) => !(hit.clients.every((client) => client === "") && isWindBotName(hit.name)))
+				.filter((hit) => !(hit.clients.every((client) => client === "") && bots.has(hit.name)))
 				.slice(0, SEARCH_LIMIT)
 				.map((hit) => ({
 					name: hit.name,

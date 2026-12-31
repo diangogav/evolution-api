@@ -1,6 +1,6 @@
 import { dataSource } from "../../../evolution-types/src/data-source";
 import type { QueryableManager } from "../../../shared/persistence/QueryableManager";
-import { ADVENT_BOSS_NAME_PATTERN, WINDBOT_NAMES } from "../../player-insights";
+import type { LoadBotRoster } from "../../bot-catalog";
 import type {
 	ActivityPulseRepository,
 	ActivityWindow,
@@ -21,13 +21,13 @@ const IN_WINDOW = `created_at >= ($1::timestamptz AT TIME ZONE 'UTC')
 
 // A side is a WindBot when it has no registered id, sent no client and carries a bot
 // name; guests of the web client always send one, so they never match.
-// Parameters: $3 bot names, $4 advent boss name pattern.
+// Parameters: $3 bot names.
 const botSide = (side: "player" | "opponent") => `(
 	COALESCE(${side}_ids, '') = ''
 	AND replace(COALESCE(${side}_clients, ''), ',', '') = ''
 	AND EXISTS (
 		SELECT 1 FROM unnest(string_to_array(${side}_names, ',')) AS bot(name)
-		WHERE bot.name = ANY($3::text[]) OR bot.name ~ $4
+		WHERE bot.name = ANY($3::text[])
 	)
 )`;
 
@@ -133,13 +133,16 @@ interface HourlyPlayersRow {
 export class ActivityInsightsPostgresRepository
 	implements ActivityPulseRepository, HourlyActivityRepository
 {
-	constructor(private readonly db: QueryableManager = dataSource) {}
+	constructor(
+		private readonly loadBotRoster: Pick<LoadBotRoster, "run">,
+		private readonly db: QueryableManager = dataSource,
+	) {}
 
 	async countWindow(window: ActivityWindow): Promise<PulseCounts> {
+		const bots = await this.loadBotRoster.run();
 		const rows = (await this.db.query(PULSE_SQL, [
 			...windowParams(window),
-			[...WINDBOT_NAMES],
-			ADVENT_BOSS_NAME_PATTERN,
+			[...bots.names],
 		])) as PulseRow[];
 		return toPulseCounts(rows[0]);
 	}

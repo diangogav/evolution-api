@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 
 import { ActivityInsightsPostgresRepository } from "../../../../../src/modules/activity-stats/infrastructure/ActivityInsightsPostgresRepository";
-import { WINDBOT_NAMES } from "../../../../../src/modules/player-insights";
+import { BOT_NAMES, LOAD_BOTS } from "../../bot-catalog/fakeBotRoster";
 
 function managerReturning(...results: unknown[]) {
 	const queue = [...results];
@@ -27,7 +27,9 @@ describe("ActivityInsightsPostgresRepository", () => {
 			},
 		]);
 
-		const counts = await new ActivityInsightsPostgresRepository(manager).countWindow(WINDOW);
+		const counts = await new ActivityInsightsPostgresRepository(LOAD_BOTS, manager).countWindow(
+			WINDOW,
+		);
 
 		expect(counts).toEqual({
 			newUsers: 36,
@@ -39,18 +41,14 @@ describe("ActivityInsightsPostgresRepository", () => {
 			evoduelUnrankedVsBots: 117,
 		});
 		const [, params] = manager.query.mock.calls[0];
-		expect(params).toEqual([
-			"2026-12-04T00:00:00.000Z",
-			"2026-12-04T18:41:00.000Z",
-			[...WINDBOT_NAMES],
-			"^Adv[A-Z]",
-		]);
+		expect(params).toEqual(["2026-12-04T00:00:00.000Z", "2026-12-04T18:41:00.000Z", BOT_NAMES]);
 	});
 
 	it("answers zeros when the window has no row", async () => {
-		const counts = await new ActivityInsightsPostgresRepository(managerReturning([])).countWindow(
-			WINDOW,
-		);
+		const counts = await new ActivityInsightsPostgresRepository(
+			LOAD_BOTS,
+			managerReturning([]),
+		).countWindow(WINDOW);
 
 		expect(Object.values(counts).every((value) => value === 0)).toBe(true);
 	});
@@ -60,9 +58,9 @@ describe("ActivityInsightsPostgresRepository", () => {
 			{ ban_list_name: "2026.10 TCG", ranked_matches: 67, unranked_matches: 40 },
 		]);
 
-		expect(await new ActivityInsightsPostgresRepository(manager).countBanLists(WINDOW)).toEqual([
-			{ banListName: "2026.10 TCG", rankedMatches: 67, unrankedMatches: 40 },
-		]);
+		expect(
+			await new ActivityInsightsPostgresRepository(LOAD_BOTS, manager).countBanLists(WINDOW),
+		).toEqual([{ banListName: "2026.10 TCG", rankedMatches: 67, unrankedMatches: 40 }]);
 	});
 
 	it("reads hourly cells and players in the requested time zone", async () => {
@@ -79,7 +77,7 @@ describe("ActivityInsightsPostgresRepository", () => {
 			[{ ban_list_name: "Edison", hour: 21, players: 3 }],
 		);
 
-		const counts = await new ActivityInsightsPostgresRepository(manager).countHourly(
+		const counts = await new ActivityInsightsPostgresRepository(LOAD_BOTS, manager).countHourly(
 			WINDOW,
 			"America/Caracas",
 		);

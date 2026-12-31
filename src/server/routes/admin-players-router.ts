@@ -13,6 +13,7 @@ import {
 	PlayerSearchSchema,
 } from "../../modules/player-insights/infrastructure/PlayerInsightsSchemas";
 import { type AdminAuthorizer, adminAuthorizer } from "../auth/AdminAuthorizer";
+import { loadBotRoster } from "../composition/botRoster";
 import { errorResponses, jsonOk } from "../openapi/responses";
 
 export interface AdminPlayersRouterDependencies {
@@ -121,8 +122,8 @@ const repository = new PlayerInsightsPostgresRepository();
 
 export const adminPlayersRouter = createAdminPlayersRouter({
 	authorizer: adminAuthorizer,
-	searchPlayers: new SearchPlayers(repository, config.verifiedAccount.cutoff),
-	getAccountProfile: new GetAccountProfile(repository),
-	getUnregisteredProfile: new GetUnregisteredProfile(repository),
+	searchPlayers: new SearchPlayers(repository, config.verifiedAccount.cutoff, loadBotRoster),
+	getAccountProfile: new GetAccountProfile(repository, loadBotRoster),
+	getUnregisteredProfile: new GetUnregisteredProfile(repository, loadBotRoster),
 	clock: () => new Date(),
 });
