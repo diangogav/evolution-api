@@ -5,6 +5,7 @@ import { GetUnregisteredProfile } from "../../../../../src/modules/player-insigh
 import type { UnrankedRecord } from "../../../../../src/modules/player-insights/domain/PlayerMatch";
 import { InvalidArgumentError } from "../../../../../src/shared/errors/InvalidArgumentError";
 import { NotFoundError } from "../../../../../src/shared/errors/NotFoundError";
+import { LOAD_BOTS } from "../../bot-catalog/fakeBotRoster";
 import { FakePlayerInsightsRepository } from "./FakePlayerInsightsRepository";
 
 const NOW = new Date("2026-12-04T18:00:00.000Z");
@@ -66,7 +67,11 @@ describe("GetAccountProfile", () => {
 	it("builds the account's profile from its ranked rows and the unranked rows it is in", async () => {
 		const repository = accountRepository();
 
-		const profile = await new GetAccountProfile(repository).run({ id: "u-ric", days: 2, now: NOW });
+		const profile = await new GetAccountProfile(repository, LOAD_BOTS).run({
+			id: "u-ric",
+			days: 2,
+			now: NOW,
+		});
 
 		expect(profile.account).toEqual({
 			id: "u-ric",
@@ -103,7 +108,7 @@ describe("GetAccountProfile", () => {
 	});
 
 	it("answers not found for an unknown account and rejects days out of range", async () => {
-		const useCase = new GetAccountProfile(accountRepository());
+		const useCase = new GetAccountProfile(accountRepository(), LOAD_BOTS);
 
 		await expect(useCase.run({ id: "ghost", now: NOW })).rejects.toThrow(NotFoundError);
 		await expect(useCase.run({ id: "u-ric", days: 366, now: NOW })).rejects.toThrow(
@@ -114,7 +119,10 @@ describe("GetAccountProfile", () => {
 	it("defaults to the last 30 days", async () => {
 		const repository = accountRepository();
 
-		const profile = await new GetAccountProfile(repository).run({ id: "u-ric", now: NOW });
+		const profile = await new GetAccountProfile(repository, LOAD_BOTS).run({
+			id: "u-ric",
+			now: NOW,
+		});
 
 		expect(profile.from).toBe("2026-11-04T18:00:00.000Z");
 		expect(profile.byDay).toHaveLength(31);
@@ -135,7 +143,7 @@ describe("GetUnregisteredProfile", () => {
 			unranked({ playerNames: ["OogaBooga09"], playerIds: ["u-account"] }),
 		];
 
-		const profile = await new GetUnregisteredProfile(repository).run({
+		const profile = await new GetUnregisteredProfile(repository, LOAD_BOTS).run({
 			name: "OogaBooga09",
 			now: NOW,
 		});
@@ -158,7 +166,7 @@ describe("GetUnregisteredProfile", () => {
 		repository.unranked = [unranked({ playerNames: ["Dizzy"], playerIds: ["u-1"] })];
 
 		await expect(
-			new GetUnregisteredProfile(repository).run({ name: "Dizzy", now: NOW }),
+			new GetUnregisteredProfile(repository, LOAD_BOTS).run({ name: "Dizzy", now: NOW }),
 		).rejects.toThrow(NotFoundError);
 	});
 });

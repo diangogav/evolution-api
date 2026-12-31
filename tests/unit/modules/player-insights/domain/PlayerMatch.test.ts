@@ -6,6 +6,7 @@ import {
 	type UnrankedRecord,
 	unrankedMatch,
 } from "../../../../../src/modules/player-insights/domain/PlayerMatch";
+import { BOTS } from "../../bot-catalog/fakeBotRoster";
 
 const AT = new Date("2026-12-04T20:37:13.000Z");
 
@@ -26,7 +27,7 @@ function unranked(overrides: Partial<UnrankedRecord>): UnrankedRecord {
 
 describe("classifyRival", () => {
 	it("calls a side with a registered id an account", () => {
-		expect(classifyRival({ names: ["Dizzy"], ids: ["u-1"], clients: [""] })).toEqual({
+		expect(classifyRival({ names: ["Dizzy"], ids: ["u-1"], clients: [""] }, BOTS)).toEqual({
 			name: "Dizzy",
 			userId: "u-1",
 			kind: "account",
@@ -34,21 +35,26 @@ describe("classifyRival", () => {
 	});
 
 	it("calls a side without id nor client and a WindBot name a bot", () => {
-		expect(classifyRival({ names: ["Labrynth"], ids: [], clients: [""] }).kind).toBe("bot");
-		expect(classifyRival({ names: ["AdvPina"], ids: [], clients: [] }).kind).toBe("bot");
+		expect(classifyRival({ names: ["Labrynth"], ids: [], clients: [""] }, BOTS).kind).toBe("bot");
+		expect(classifyRival({ names: ["AdvPina"], ids: [], clients: [] }, BOTS).kind).toBe("bot");
+		expect(classifyRival({ names: ["Plants & Beasts"], ids: [], clients: [""] }, BOTS).kind).toBe(
+			"bot",
+		);
 	});
 
 	it("calls a guest that sent a client unregistered, even with a bot name", () => {
-		expect(classifyRival({ names: ["Labrynth"], ids: [], clients: ["evoduel"] }).kind).toBe(
+		expect(classifyRival({ names: ["Labrynth"], ids: [], clients: ["evoduel"] }, BOTS).kind).toBe(
 			"unregistered",
 		);
-		expect(classifyRival({ names: ["Duelista 7627"], ids: [], clients: [""] }).kind).toBe(
+		expect(classifyRival({ names: ["Duelista 7627"], ids: [], clients: [""] }, BOTS).kind).toBe(
 			"unregistered",
 		);
 	});
 
 	it("joins a tag team's names and keeps a user id only for a single account", () => {
-		expect(classifyRival({ names: ["A", "B"], ids: ["u-a", "u-b"], clients: ["", ""] })).toEqual({
+		expect(
+			classifyRival({ names: ["A", "B"], ids: ["u-a", "u-b"], clients: ["", ""] }, BOTS),
+		).toEqual({
 			name: "A & B",
 			userId: null,
 			kind: "account",
@@ -59,14 +65,17 @@ describe("classifyRival", () => {
 describe("rankedMatch", () => {
 	it("reads the row player's result and client", () => {
 		expect(
-			rankedMatch({
-				at: AT,
-				banListName: "2026.10 TCG",
-				opponentNames: ["Rival"],
-				opponentIds: ["u-r"],
-				won: true,
-				client: null,
-			}),
+			rankedMatch(
+				{
+					at: AT,
+					banListName: "2026.10 TCG",
+					opponentNames: ["Rival"],
+					opponentIds: ["u-r"],
+					won: true,
+					client: null,
+				},
+				BOTS,
+			),
 		).toEqual({
 			at: AT,
 			ranked: true,
@@ -80,7 +89,7 @@ describe("rankedMatch", () => {
 
 describe("unrankedMatch", () => {
 	it("finds an account on team 0 by id and wins when team 0 wins", () => {
-		const match = unrankedMatch(unranked({}), { kind: "account", id: "u-ric" });
+		const match = unrankedMatch(unranked({}), { kind: "account", id: "u-ric" }, BOTS);
 
 		expect(match).toEqual({
 			at: AT,
@@ -102,6 +111,7 @@ describe("unrankedMatch", () => {
 				opponentIds: ["u-ric"],
 			}),
 			{ kind: "account", id: "u-ric" },
+			BOTS,
 		);
 
 		expect(match?.won).toBe(false);
@@ -119,6 +129,7 @@ describe("unrankedMatch", () => {
 				winnerTeam: 1,
 			}),
 			{ kind: "unregistered", name: "OogaBooga09" },
+			BOTS,
 		);
 
 		expect(match?.won).toBe(false);
@@ -127,14 +138,15 @@ describe("unrankedMatch", () => {
 
 	it("ignores a row where the name belongs to a registered side", () => {
 		expect(
-			unrankedMatch(unranked({ playerNames: ["Dizzy"], playerIds: ["u-1"] }), {
-				kind: "unregistered",
-				name: "Dizzy",
-			}),
+			unrankedMatch(
+				unranked({ playerNames: ["Dizzy"], playerIds: ["u-1"] }),
+				{ kind: "unregistered", name: "Dizzy" },
+				BOTS,
+			),
 		).toBeNull();
 	});
 
 	it("answers null when the player is on neither side", () => {
-		expect(unrankedMatch(unranked({}), { kind: "account", id: "u-other" })).toBeNull();
+		expect(unrankedMatch(unranked({}), { kind: "account", id: "u-other" }, BOTS)).toBeNull();
 	});
 });

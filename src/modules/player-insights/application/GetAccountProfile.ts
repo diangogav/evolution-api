@@ -1,4 +1,5 @@
 import { NotFoundError } from "../../../shared/errors/NotFoundError";
+import type { LoadBotRoster } from "../../bot-catalog";
 import type { PlayerInsightsRepository } from "../domain/PlayerInsightsRepository";
 import { type PlayerMatch, rankedMatch, unrankedMatch } from "../domain/PlayerMatch";
 import { LOOKALIKE_LIMIT } from "../domain/PlayerSearch";
@@ -16,24 +17,28 @@ export interface GetAccountProfileInput {
 }
 
 export class GetAccountProfile {
-	constructor(private readonly repository: PlayerInsightsRepository) {}
+	constructor(
+		private readonly repository: PlayerInsightsRepository,
+		private readonly loadBotRoster: Pick<LoadBotRoster, "run">,
+	) {}
 
 	async run(input: GetAccountProfileInput): Promise<PlayerProfileResult> {
 		const range = resolveProfileRange(input.now, input.days);
 		const account = await this.repository.findAccount(input.id);
 		if (!account) throw new NotFoundError(`Account ${input.id} not found`);
 
-		const [previousNames, sessions, records, totals, lookalikes] = await Promise.all([
+		const [previousNames, sessions, records, totals, lookalikes, bots] = await Promise.all([
 			this.repository.previousNames(account.id),
 			this.repository.signInSessions(account.id),
 			this.repository.accountMatches(account.id, range),
 			this.repository.accountTotals(account.id),
 			this.repository.lookalikes(account.username, account.id, LOOKALIKE_LIMIT),
+			this.loadBotRoster.run(),
 		]);
 		const identity = { kind: "account", id: account.id } as const;
 		const matches: PlayerMatch[] = [
-			...records.ranked.map(rankedMatch),
-			...records.unranked.flatMap((record) => unrankedMatch(record, identity) ?? []),
+			...records.ranked.map((record) => rankedMatch(record, bots)),
+			...records.unranked.flatMap((record) => unrankedMatch(record, identity, bots) ?? []),
 		];
 
 		return profileResult({
