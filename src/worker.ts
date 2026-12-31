@@ -2,6 +2,7 @@ import { config } from "./config";
 import { cosmeticsDataSource } from "./cosmetics-data-source";
 import { PostgresTypeORM } from "./evolution-types/src/PostgresTypeORM";
 import { buildCommunityDecksWorker } from "./modules/community-decks/infrastructure/buildCommunityDecks";
+import { buildBotLooksWorker } from "./server/composition/buildBotLooks";
 import { buildEventRunWorker } from "./server/composition/buildEventRun";
 import { buildLightningWorker } from "./server/composition/buildLightning";
 import { buildRewardsWorker } from "./modules/rewards/infrastructure/buildRewardsWorker";
@@ -23,6 +24,7 @@ void (async () => {
 		buildEventRunWorker(logger),
 		...(config.communityDecksWorker.enabled ? [buildCommunityDecksWorker(logger)] : []),
 		...(config.lightningWorker.enabled ? [buildLightningWorker(logger)] : []),
+		...(config.botLooksWorker.enabled ? [buildBotLooksWorker(logger)] : []),
 	];
 	for (const worker of workers) worker.start();
 	const shutdown = () => {

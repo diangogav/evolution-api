@@ -178,6 +178,8 @@ Push is on only when all three are set; with any of them missing it is off: `GET
 | --- | --- | --- | --- |
 | `COMMUNITY_DECKS_WORKER_ENABLED` | Optional | `false` | Only the literal string `"true"` starts the worker (`src/server/server.ts`, and `src/worker.ts` only when set) that syncs legal decks from YGOPRODeck into `community_decks`. Safe on several instances: a session advisory lock lets one sync run at a time. Tell YGOPRODeck before enabling it in production. |
 | `COMMUNITY_DECKS_WORKER_INTERVAL_MS` | Optional | `86400000` (24 h) | Minimum time between two syncs, measured from the last stored sync; the worker checks every hour (or every interval, if shorter), so restarts do not trigger extra syncs. |
+| `BOT_LOOKS_WORKER_ENABLED` | Optional | `false` | Only the literal string `"true"` starts the worker that makes `bot_loadouts` equal to the looks of `bots/catalog.json` in evolution-assets. It writes only when they differ, and takes a table lock, so several instances are safe. |
+| `BOT_LOOKS_WORKER_INTERVAL_MS` | Optional | `600000` (10 min) | Time between two syncs of the bot looks. |
 | `COMMUNITY_DECKS_MAX_PAGES` | Optional | `10` | Pages of 20 decks read per YGOPRODeck category per sync. |
 | `COMMUNITY_DECKS_EDISON_MIN_VIEWS` | Optional | `100` | Views an Edison upload needs to be stored; tournament categories have no minimum. |
 

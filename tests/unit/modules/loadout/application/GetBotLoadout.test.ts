@@ -63,7 +63,7 @@ function userLoadoutOf(items: { cosmeticType: CosmeticType; cosmeticId: string }
 
 function build(): GetBotLoadout {
 	const bots: BotLoadoutRepository = {
-		findByBotName: async (botName) => botLoadouts[botName] ?? [],
+		findByBotName: async (botName, look) => (look === "default" ? botLoadouts[botName] : []) ?? [],
 	};
 	return new GetBotLoadout(bots, userLoadoutOf([]));
 }
@@ -98,5 +98,8 @@ describe("GetBotLoadout", () => {
 
 		expect(result).toEqual(emptyUser);
 		expect(result).toEqual([]);
+	});
+	it("answers a look the bot does not have with an empty loadout", async () => {
+		expect(await build().run("Lich", "advent-2026")).toEqual([]);
 	});
 });

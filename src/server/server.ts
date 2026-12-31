@@ -11,6 +11,7 @@ import { InvalidArgumentError } from "../shared/errors/InvalidArgumentError";
 import { NotFoundError } from "../shared/errors/NotFoundError";
 import { config } from "../config";
 import { buildCommunityDecksWorker } from "../modules/community-decks/infrastructure/buildCommunityDecks";
+import { buildBotLooksWorker } from "./composition/buildBotLooks";
 import { buildEventRunWorker } from "./composition/buildEventRun";
 import { buildLightningWorker } from "./composition/buildLightning";
 import { Logger } from "../shared/logger/domain/Logger";
@@ -109,6 +110,8 @@ export class Server {
 		if (config.lightningWorker.enabled) buildLightningWorker(this.logger).start();
 		// The community decks worker syncs YGOPRODeck decks once per interval.
 		if (config.communityDecksWorker.enabled) buildCommunityDecksWorker(this.logger).start();
+		// The bot looks worker dresses the duel bots as the bot catalog says.
+		if (config.botLooksWorker.enabled) buildBotLooksWorker(this.logger).start();
 		this.app.listen(process.env.PORT ?? 3000, () => {
 			this.logger.info(`Server started on port ${process.env.PORT ?? 3000}!`);
 		});
