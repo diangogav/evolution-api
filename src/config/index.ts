@@ -160,6 +160,11 @@ export const config = {
 		/** Tournaments short of players start with 2 humans and WindBot entrants fill the rest. */
 		botFillEnabled: process.env.LIGHTNING_BOT_FILL_ENABLED === "true",
 	},
+	// Keeps the looks of the duel bots equal to the bot catalog of evolution-assets.
+	botLooksWorker: {
+		enabled: process.env.BOT_LOOKS_WORKER_ENABLED === "true",
+		intervalMs: Number(process.env.BOT_LOOKS_WORKER_INTERVAL_MS ?? 600_000),
+	},
 	communityDecksWorker: {
 		enabled: process.env.COMMUNITY_DECKS_WORKER_ENABLED === "true",
 		intervalMs: Number(process.env.COMMUNITY_DECKS_WORKER_INTERVAL_MS ?? 86_400_000),

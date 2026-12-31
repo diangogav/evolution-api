@@ -284,6 +284,7 @@ Background loops run in-process when their env flag is `true`, or standalone wit
 | Event runs (applies unfetched duel results, voids stale duels) | `src/server/composition/buildEventRun.ts` | `Server.start()` in `src/server/server.ts` | `EVENT_RUN_WORKER_ENABLED` |
 | Lightning tournaments (clock transitions, applying duel records, pairing, completion) | `src/server/composition/buildLightning.ts` | `Server.start()` in `src/server/server.ts`; `src/worker.ts` only when the flag is set | `LIGHTNING_WORKER_ENABLED` |
 | Community decks (YGOPRODeck sync) | `src/modules/community-decks/infrastructure/buildCommunityDecks.ts` | `Server.start()` in `src/server/server.ts` | `COMMUNITY_DECKS_WORKER_ENABLED` |
+| Bot looks (dresses the duel bots as the bot catalog of evolution-assets says) | `src/server/composition/buildBotLooks.ts` | `Server.start()` in `src/server/server.ts`; `src/worker.ts` only when the flag is set | `BOT_LOOKS_WORKER_ENABLED` |
 
 ## External services
 

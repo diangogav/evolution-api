@@ -19,10 +19,12 @@ const playmat = Cosmetic.from({
 });
 
 const requestedBots: string[] = [];
+const requestedLooks: string[] = [];
 const spies = [
 	spyOn(BotLoadoutPostgresRepository.prototype, "findByBotName").mockImplementation(
-		async (botName) => {
+		async (botName, look) => {
 			requestedBots.push(botName);
+			requestedLooks.push(look);
 			return botName === "Gravekeepers"
 				? [{ cosmeticType: CosmeticType.PLAYMAT, cosmeticId: playmat.id }]
 				: [];
@@ -37,8 +39,8 @@ afterAll(() => {
 	for (const spy of spies) spy.mockRestore();
 });
 
-const get = (botName: string) =>
-	botLoadoutRouter.handle(new Request(`http://localhost/bots/${botName}/loadout`));
+const get = (botName: string, query = "") =>
+	botLoadoutRouter.handle(new Request(`http://localhost/bots/${botName}/loadout${query}`));
 
 describe("GET /bots/:botName/loadout", () => {
 	it("serves a seeded bot's loadout without a token, with signed URLs uncached", async () => {
@@ -61,6 +63,29 @@ describe("GET /bots/:botName/loadout", () => {
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual([]);
+	});
+
+	it("reads the default look when none is asked", async () => {
+		requestedLooks.length = 0;
+
+		await get("Gravekeepers");
+
+		expect(requestedLooks).toEqual(["default"]);
+	});
+
+	it("reads the look asked in the query", async () => {
+		requestedLooks.length = 0;
+
+		const response = await get("Gravekeepers", "?look=halloween-2026");
+
+		expect(response.status).toBe(200);
+		expect(requestedLooks).toEqual(["halloween-2026"]);
+	});
+
+	it("refuses a look that is not written like a catalog key", async () => {
+		const response = await get("Gravekeepers", "?look=Halloween%202026");
+
+		expect(response.status).toBe(422);
 	});
 
 	it("decodes bot names that contain spaces", async () => {
